@@ -24,6 +24,9 @@ import java.util.Locale;
 @Service
 public class AnalysisService {
 
+    /** Why a holding is Failed when its report could not be read for a reason the user cannot act on. */
+    static final String NOT_PROCESSED = "The annual report could not be processed.";
+
     private final PortfolioRepository portfolios;
     private final HoldingRepository holdings;
     private final CurrentUser currentUser;
@@ -173,8 +176,19 @@ public class AnalysisService {
         } catch (SecClient.SecAccessException | GeminiClient.GeminiException exception) {
             holding.fail(exception.getMessage());
         } catch (RuntimeException exception) {
-            holding.fail("The annual report could not be processed.");
+            holding.fail(NOT_PROCESSED);
         }
+    }
+
+    /**
+     * Marks a holding Failed when {@link #analyze} stopped on an error it could not record itself: its transaction was
+     * rolled back, or could not be saved. Without this the holding would stay Analysing, owned by a server that is
+     * still running, and Analyse would refuse the whole portfolio until the next restart. A holding that is no longer
+     * Analysing is left alone.
+     */
+    @Transactional
+    public void failIfStillAnalysing(Long holdingId) {
+        holdings.failIfAnalysing(holdingId, NOT_PROCESSED);
     }
 
     /**
@@ -185,7 +199,7 @@ public class AnalysisService {
     public Long reportToSecondCheck(Long holdingId) {
         Holding holding = holdings.findById(holdingId).orElse(null);
         if (holding == null || holding.getStatus() != HoldingStatus.DONE || holding.getCompanyId() == null) return null;
-        return reports.findFirstByCompanyIdOrderByFilingDateDesc(holding.getCompanyId()).map(Report::getId).orElse(null);
+        return reports.findLatestIdByCompanyId(holding.getCompanyId()).orElse(null);
     }
 
     /** The company the holding was matched to, or null if it has none yet. */

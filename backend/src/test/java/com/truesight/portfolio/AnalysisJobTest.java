@@ -50,7 +50,7 @@ class AnalysisJobTest {
         ExecutorService workers = Executors.newFixedThreadPool(4);
         ExecutorService caller = Executors.newSingleThreadExecutor();
         try {
-            AnalysisJob job = new AnalysisJob(analysis, secondChecks, workers, mock(HighlightJob.class), mock(SupplierReader.class), mock(FigureService.class), mock(NameSearchJob.class));
+            AnalysisJob job = new AnalysisJob(analysis, secondChecks, workers, mock(HighlightJob.class), mock(SupplierReader.class), mock(FigureService.class), mock(NameSearchJob.class), new com.truesight.config.LongWork(4));
             Future<?> finished = caller.submit(() -> job.run(List.of(1L, 2L, 3L, 4L, 5L, 6L, 7L, 8L, 9L, 10L)));
 
             assertThat(firstFourStarted.await(3, TimeUnit.SECONDS)).isTrue();
@@ -83,7 +83,7 @@ class AnalysisJobTest {
 
         ExecutorService workers = Executors.newSingleThreadExecutor();
         try {
-            new AnalysisJob(analysis, secondChecks, workers, mock(HighlightJob.class), mock(SupplierReader.class), mock(FigureService.class), mock(NameSearchJob.class)).run(List.of(1L, 2L, 3L));
+            new AnalysisJob(analysis, secondChecks, workers, mock(HighlightJob.class), mock(SupplierReader.class), mock(FigureService.class), mock(NameSearchJob.class), new com.truesight.config.LongWork(4)).run(List.of(1L, 2L, 3L));
             assertThat(maximum.get()).isEqualTo(1);
         } finally {
             workers.shutdownNow();
@@ -96,7 +96,7 @@ class AnalysisJobTest {
         HighlightJob highlights = mock(HighlightJob.class);
         ExecutorService workers = Executors.newSingleThreadExecutor();
         try {
-            new AnalysisJob(analysis, secondChecks, workers, highlights, mock(SupplierReader.class), mock(FigureService.class), mock(NameSearchJob.class)).run(List.of(1L));
+            new AnalysisJob(analysis, secondChecks, workers, highlights, mock(SupplierReader.class), mock(FigureService.class), mock(NameSearchJob.class), new com.truesight.config.LongWork(4)).run(List.of(1L));
 
             var order = inOrder(analysis, highlights);
             order.verify(analysis).analyze(1L);
@@ -118,7 +118,7 @@ class AnalysisJobTest {
         }).when(suppliers).read(anyLong());
         ExecutorService workers = Executors.newSingleThreadExecutor();
         try {
-            new AnalysisJob(analysis, secondChecks, workers, mock(HighlightJob.class), suppliers, mock(FigureService.class), mock(NameSearchJob.class)).run(List.of(1L));
+            new AnalysisJob(analysis, secondChecks, workers, mock(HighlightJob.class), suppliers, mock(FigureService.class), mock(NameSearchJob.class), new com.truesight.config.LongWork(4)).run(List.of(1L));
 
             assertThat(bothRead.await(3, TimeUnit.SECONDS)).isTrue();
             var order = inOrder(analysis, suppliers);
@@ -144,11 +144,49 @@ class AnalysisJobTest {
         }).when(suppliers).read(22L);
         ExecutorService workers = Executors.newSingleThreadExecutor();
         try {
-            new AnalysisJob(analysis, secondChecks, workers, mock(HighlightJob.class), suppliers, mock(FigureService.class), mock(NameSearchJob.class)).run(List.of(1L));
+            new AnalysisJob(analysis, secondChecks, workers, mock(HighlightJob.class), suppliers, mock(FigureService.class), mock(NameSearchJob.class), new com.truesight.config.LongWork(4)).run(List.of(1L));
 
             assertThat(secondRead.await(3, TimeUnit.SECONDS)).isTrue();
             org.mockito.Mockito.verify(suppliers).fail(21L);
             org.mockito.Mockito.verify(suppliers, org.mockito.Mockito.never()).fail(22L);
+        } finally {
+            workers.shutdownNow();
+        }
+    }
+
+    @Test
+    void aHoldingWhoseAnalysisStopsOnAnErrorItCouldNotRecordIsMarkedFailedAndTheRestAreStillAnalysed() {
+        AnalysisService analysis = mock(AnalysisService.class);
+        HighlightJob highlights = mock(HighlightJob.class);
+        // What Spring throws when the analysis's transaction was undone underneath it, so its own "Failed" was lost.
+        doThrow(new org.springframework.transaction.UnexpectedRollbackException("The transaction was rolled back."))
+                .when(analysis).analyze(1L);
+        ExecutorService workers = Executors.newSingleThreadExecutor();
+        try {
+            new AnalysisJob(analysis, secondChecks, workers, highlights, mock(SupplierReader.class), mock(FigureService.class), mock(NameSearchJob.class), new com.truesight.config.LongWork(4)).run(List.of(1L, 2L));
+
+            org.mockito.Mockito.verify(analysis).failIfStillAnalysing(1L);
+            org.mockito.Mockito.verify(analysis).analyze(2L);
+            org.mockito.Mockito.verify(analysis, org.mockito.Mockito.never()).failIfStillAnalysing(2L);
+            // Only the holding that was analysed goes on to its highlights, suppliers and second check.
+            org.mockito.Mockito.verify(highlights, org.mockito.Mockito.times(1)).run();
+        } finally {
+            workers.shutdownNow();
+        }
+    }
+
+    @Test
+    void aHoldingWhoseAnalysisRunsOutOfMemoryIsMarkedFailedBeforeTheErrorGoesOn() {
+        AnalysisService analysis = mock(AnalysisService.class);
+        doThrow(new StackOverflowError()).when(analysis).analyze(1L);
+        ExecutorService workers = Executors.newSingleThreadExecutor();
+        try {
+            AnalysisJob job = new AnalysisJob(analysis, secondChecks, workers, mock(HighlightJob.class), mock(SupplierReader.class), mock(FigureService.class), mock(NameSearchJob.class), new com.truesight.config.LongWork(4));
+
+            org.assertj.core.api.Assertions.assertThatThrownBy(() -> job.run(List.of(1L)))
+                    .hasCauseInstanceOf(StackOverflowError.class);
+
+            org.mockito.Mockito.verify(analysis).failIfStillAnalysing(1L);
         } finally {
             workers.shutdownNow();
         }

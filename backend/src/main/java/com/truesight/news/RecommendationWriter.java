@@ -1,5 +1,6 @@
 package com.truesight.news;
 
+import com.truesight.config.LongWork;
 import tools.jackson.databind.JsonNode;
 import tools.jackson.databind.ObjectMapper;
 import com.truesight.ai.AiAnswer;
@@ -52,12 +53,14 @@ public class RecommendationWriter implements NewsCheckStep {
     private final ObjectMapper mapper;
     private final DatabaseLock lock;
     private final TransactionTemplate transaction;
+    private final LongWork longWork;
 
     public RecommendationWriter(NewsArticleRepository articles, NewsAssessmentRepository assessments,
                                AlertRepository alerts, RecommendationRepository recommendations,
                                CompanyRepository companies, RelationshipRepository relationships,
                                GeminiClient gemini, ObjectMapper mapper, DatabaseLock lock,
-                               PlatformTransactionManager transactions) {
+                               PlatformTransactionManager transactions, LongWork longWork) {
+        this.longWork = longWork;
         this.articles = articles;
         this.assessments = assessments;
         this.alerts = alerts;
@@ -83,10 +86,11 @@ public class RecommendationWriter implements NewsCheckStep {
             // One lock per event (company and type), across every server, so two news checks write only one suggestion.
             String eventKey = article.getCompanyId() + ":" + assessment.getEventType();
             try {
-                transaction.executeWithoutResult(status -> {
+                // A place is taken first: the transaction keeps a database connection until the AI has answered.
+                longWork.run(() -> transaction.executeWithoutResult(status -> {
                     lock.lock("event:" + eventKey);
                     if (!eventHasSuggestion(article)) recommendations.save(write(article, assessment));
-                });
+                }));
             } catch (RuntimeException failure) {
                 // Recommendation generation must never fail the news check; absence makes this event eligible next time.
                 log.warn("Could not write a recommendation for article {}. It will be retried on the next news check.",
