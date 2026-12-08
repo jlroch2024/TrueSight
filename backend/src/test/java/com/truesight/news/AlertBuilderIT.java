@@ -21,6 +21,8 @@ import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
 import org.springframework.beans.factory.annotation.Autowired;
 
+import java.time.Instant;
+import java.time.Duration;
 import java.math.BigDecimal;
 import java.time.LocalDate;
 import java.util.List;
@@ -82,6 +84,21 @@ class AlertBuilderIT {
         assertThat(alertHoldings.findByAlertId(alert.getId()))
                 .extracting(AlertHolding::getHoldingId, AlertHolding::getRelationshipId)
                 .containsExactly(tuple(nvidiaHolding.getId(), tsmcSuppliesNvidia.getId()));
+    }
+
+    @Test
+    void anEventMoreThanTwoWeeksOldCreatesNoAlertButOneJustUnderTwoWeeksDoes() {
+        supplier(nvidia, tsmc);
+        Portfolio portfolio = portfolio();
+        hold(portfolio, nvidia, "60");
+        NewsArticle old = event(tsmc, Instant.now().minus(Duration.ofDays(15)));
+        NewsArticle recent = event(tsmc, Instant.now().minus(Duration.ofDays(13)));
+
+        alertBuilder.run(portfolio.getId());
+
+        assertThat(alerts.findByPortfolioId(portfolio.getId())).extracting(Alert::getArticleId)
+                .containsExactly(recent.getId());
+        assertThat(alerts.findByPortfolioIdAndArticleId(portfolio.getId(), old.getId())).isEmpty();
     }
 
     @Test
@@ -501,16 +518,27 @@ class AlertBuilderIT {
                 "semiconductor wafers", NVIDIA_ON_TSMC));
     }
 
-    /** A real headline from the saved Google News sample, about this company. */
+    /**
+     * A real headline from the saved Google News sample, about this company, published an hour ago: the sample's own
+     * date moves further into the past every day, and only recent news becomes an alert.
+     */
     private NewsArticle article(Company company) {
+        return article(company, Instant.now().minus(Duration.ofHours(1)));
+    }
+
+    private NewsArticle article(Company company, Instant publishedAt) {
         NewsItem item = new GoogleNewsParser().parse(Examples.googleNewsTsmc()).getFirst();
         return articles.save(new NewsArticle(company.getId(), item.url() + "#" + UUID.randomUUID(), item.title(),
-                item.source(), item.publishedAt()));
+                item.source(), publishedAt));
     }
 
     /** An article about this company, assessed as a real event. */
     private NewsArticle event(Company company) {
-        NewsArticle article = article(company);
+        return event(company, Instant.now().minus(Duration.ofHours(1)));
+    }
+
+    private NewsArticle event(Company company, Instant publishedAt) {
+        NewsArticle article = article(company, publishedAt);
         assessments.save(new NewsAssessment(article.getId(), true, EventType.PRODUCTION_STOP, Severity.HIGH,
                 Confidence.HIGH, "Set by the test.", "Set by the test: an event."));
         return article;

@@ -59,7 +59,8 @@ public class AnalysisService {
      * leave the portfolio stuck. Holdings already Done or with No Report Found are left alone. Refused only while an
      * analysis is already running for this portfolio. A Done holding is analysed again when its latest report was not
      * read from its full text ({@link ReportReading}), whether or not it found relationships, or its text matches the
-     * legacy extraction format and can be refreshed from the saved SEC filing first.
+     * legacy extraction format and can be refreshed from the saved SEC filing first, or its latest report is over a
+     * year old ({@link ReportReader#isDue}) and the SEC may have a newer one.
      */
     @Transactional
     public List<Long> start(Long portfolioId) {
@@ -72,7 +73,7 @@ public class AnalysisService {
         }
         List<Holding> toAnalyse = rows.stream().filter(h -> switch (h.getStatus()) {
             case WAITING, FAILED -> true;
-            case DONE -> needsRelationshipAnalysis(h) || needsFigures(h);
+            case DONE -> needsRelationshipAnalysis(h) || needsFigures(h) || reportIsDue(h);
             default -> false;
         }).toList();
         // setStatus also clears a failed holding's old reason.
@@ -118,7 +119,15 @@ public class AnalysisService {
     }
 
     private boolean onlyFiguresAreMissing(Holding holding) {
-        return needsFigures(holding) && !needsRelationshipAnalysis(holding);
+        return needsFigures(holding) && !needsRelationshipAnalysis(holding) && !reportIsDue(holding);
+    }
+
+    /** A Done holding whose latest stored report is over a year old: its next Analyse asks the SEC for a newer one. */
+    private boolean reportIsDue(Holding holding) {
+        if (holding.getCompanyId() == null) return false;
+        return reports.findFirstByCompanyIdOrderByFilingDateDesc(holding.getCompanyId())
+                .map(report -> ReportReader.isDue(report.getFilingDate()))
+                .orElse(false);
     }
 
     private boolean needsRelationshipAnalysis(Holding holding) {

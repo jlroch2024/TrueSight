@@ -10,6 +10,7 @@ import org.springframework.core.annotation.Order;
 import org.springframework.stereotype.Component;
 import org.springframework.transaction.support.TransactionTemplate;
 
+import java.time.Instant;
 import java.math.BigDecimal;
 import java.util.List;
 import java.util.Map;
@@ -29,7 +30,8 @@ import java.util.stream.Stream;
  * <p>The alert's exposure is the total weight of the holdings reached (12.5 means 12.5%). A holding with no weight
  * counts as 0; if no holding in the portfolio has a weight, exposure is the number of holdings reached instead.
  *
- * <p>Noise never becomes an alert, and an article that already has an alert in this portfolio is skipped, so checking
+ * <p>Only an event published in the last two weeks ({@link NewsAge#ALERTED_WITHIN}) becomes an alert. Noise never
+ * becomes an alert, and an article that already has an alert in this portfolio is skipped, so checking
  * the news again never repeats one.
  *
  * <p>When an analyst changes an article's judgement, {@link #rebuildFor} brings every portfolio's alerts for it up to
@@ -99,8 +101,12 @@ public class AlertBuilder implements NewsCheckStep {
                 .collect(Collectors.toSet());
         if (checked.isEmpty()) return;
 
-        List<NewsArticle> found = only == null ? articles.findByCompanyIdInOrderByIdAsc(checked)
-                : checked.contains(only.getCompanyId()) ? List.of(only) : List.of();
+        // Only recent events become alerts: a new portfolio is not told about last spring's news.
+        Instant since = NewsAge.alertedSince(Instant.now());
+        List<NewsArticle> found = only == null
+                ? articles.findByCompanyIdInAndPublishedAtGreaterThanEqualOrderByIdAsc(checked, since)
+                : checked.contains(only.getCompanyId()) && !only.getPublishedAt().isBefore(since) ? List.of(only)
+                : List.of();
         if (found.isEmpty()) return;
         Set<Long> events = assessments.findByArticleIdIn(found.stream().map(NewsArticle::getId).toList()).stream()
                 .filter(NewsAssessment::isEvent)

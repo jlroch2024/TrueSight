@@ -30,6 +30,24 @@ class CompanyDirectoryTest {
     }
 
     @Test
+    void aNameWithAccentsTidiesTheSameAsOneWithout() {
+        assertThat(CompanyDirectory.nameKey("Société Générale S.A.")).isEqualTo("societe generale");
+        assertThat(CompanyDirectory.nameKey("Societe Generale")).isEqualTo("societe generale");
+    }
+
+    @Test
+    void namesInOtherAlphabetsKeepTheirLettersAndDifferentNamesStayDifferent() {
+        assertThat(CompanyDirectory.nameKey("台積電")).isEqualTo("台積電");
+        assertThat(CompanyDirectory.nameKey("鴻海精密")).isNotEqualTo(CompanyDirectory.nameKey("台積電"));
+    }
+
+    @Test
+    void aNameOfPunctuationAloneHasNoKey() {
+        assertThat(CompanyDirectory.nameKey("—")).isEmpty();
+        assertThat(CompanyDirectory.nameKey("***")).isEmpty();
+    }
+
+    @Test
     void appleAndAppliedMaterialsTidyToDifferentKeys() {
         assertThat(CompanyDirectory.nameKey("Apple")).isNotEqualTo(CompanyDirectory.nameKey("Applied Materials"));
     }

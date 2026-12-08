@@ -30,6 +30,25 @@ class CompanyDirectoryIT {
     }
 
     @Test
+    void twoNamesOfPunctuationAloneAreNeverMatchedAsOneCompany() {
+        Company first = directory.findOrCreate("***", null, null, List.of());
+        Company second = directory.findOrCreate("—", null, null, List.of());
+
+        assertThat(second.getId()).isNotEqualTo(first.getId());
+    }
+
+    @Test
+    void twoDifferentNamesWrittenInChineseAreTwoCompaniesAndTheSameNameIsOne() {
+        String suffix = word();
+        Company first = directory.findOrCreate("台積電" + suffix, null, null, List.of());
+        Company second = directory.findOrCreate("鴻海精密" + suffix, null, null, List.of());
+        Company again = directory.findOrCreate("台積電" + suffix, null, null, List.of());
+
+        assertThat(second.getId()).isNotEqualTo(first.getId());
+        assertThat(again.getId()).isEqualTo(first.getId());
+    }
+
+    @Test
     void aShortNameGivenOnceFindsTheCompanyLater() {
         Company tsmc = directory.findOrCreate(
                 "Taiwan Semiconductor Manufacturing Company Limited", null, null, List.of("TSMC"));

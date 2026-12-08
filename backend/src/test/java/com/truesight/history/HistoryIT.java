@@ -464,11 +464,14 @@ class HistoryIT {
 
     // ---- helpers for the above ----------------------------------------------------------------------------------------
 
-    /** A news article about this company, assessed as a real event. */
+    /**
+     * A news article about this company, assessed as a real event, published an hour ago: only recent news becomes an
+     * alert, and the sample's own date grows older every day.
+     */
     private NewsArticle event(Company company) {
         NewsItem item = new GoogleNewsParser().parse(Examples.googleNewsTsmc()).getFirst();
         NewsArticle article = articles.save(new NewsArticle(company.getId(), item.url() + "#" + UUID.randomUUID(),
-                item.title(), item.source(), item.publishedAt()));
+                item.title(), item.source(), java.time.Instant.now().minus(java.time.Duration.ofHours(1))));
         assessments.save(new NewsAssessment(article.getId(), true, EventType.PRODUCTION_STOP, Severity.HIGH,
                 Confidence.HIGH, "Set by the test.", "Set by the test: an event."));
         return article;

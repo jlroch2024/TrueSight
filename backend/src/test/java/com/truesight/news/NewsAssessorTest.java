@@ -41,7 +41,7 @@ class NewsAssessorTest {
                 .toList();
         when(newsCheck.companiesFor(1L))
                 .thenReturn(List.of(new NewsCheckService.NewsCompany(1L, "Taiwan Semiconductor Manufacturing", null)));
-        when(articles.findUnassessedByCompanyIdIn(anyCollection())).thenReturn(sample);
+        when(articles.findUnassessedByCompanyIdIn(anyCollection(), any())).thenReturn(sample);
 
         AtomicInteger running = new AtomicInteger();
         AtomicInteger maximum = new AtomicInteger();
