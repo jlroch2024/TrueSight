@@ -15,6 +15,8 @@ import com.truesight.report.ReportTextExtractor;
 import com.truesight.report.SecClient;
 import com.truesight.report.SupplierReader;
 import com.truesight.user.CurrentUser;
+import org.slf4j.Logger;
+import org.slf4j.LoggerFactory;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 
@@ -23,6 +25,8 @@ import java.util.Locale;
 
 @Service
 public class AnalysisService {
+
+    private static final Logger log = LoggerFactory.getLogger(AnalysisService.class);
 
     /** Why a holding is Failed when its report could not be read for a reason the user cannot act on. */
     static final String NOT_PROCESSED = "The annual report could not be processed.";
@@ -115,7 +119,8 @@ public class AnalysisService {
     /** A Done holding whose report's dependency figures were never read: its next Analyse reads only those. */
     private boolean needsFigures(Holding holding) {
         if (holding.getCompanyId() == null) return false;
-        return reports.findFirstByCompanyIdOrderByFilingDateDesc(holding.getCompanyId())
+        // Without the report's text: only the date its figures were read is needed.
+        return reports.findFirstInfoByCompanyIdOrderByFilingDateDesc(holding.getCompanyId())
                 .map(report -> report.getFiguresReadAt() == null)
                 .orElse(false);
     }
@@ -132,18 +137,6 @@ public class AnalysisService {
         return !reading.readFromItsFullText(report);
     }
 
-    @Transactional(readOnly = true)
-    public List<HoldingView> getHoldings(Long portfolioId) {
-        requirePortfolio(portfolioId);
-        return holdings.findByPortfolioIdOrderByTickerAsc(portfolioId).stream().map(holding -> {
-            String name = holding.getCompanyId() == null ? holding.getTicker() : companyRepository.findById(holding.getCompanyId())
-                    .map(Company::getName).orElse(holding.getTicker());
-            Report report = holding.getCompanyId() == null ? null : reports.findFirstByCompanyIdOrderByFilingDateDesc(holding.getCompanyId()).orElse(null);
-            return new HoldingView(holding.getId(), holding.getTicker(), name, holding.getStatus().name(),
-                    holding.getStatusReason(), report == null ? null : report.getForm(),
-                    report == null ? null : report.getFilingDate(), report == null ? null : report.getUrl());
-        }).toList();
-    }
 
     @Transactional
     public void analyze(Long holdingId) {
@@ -176,6 +169,9 @@ public class AnalysisService {
         } catch (SecClient.SecAccessException | GeminiClient.GeminiException exception) {
             holding.fail(exception.getMessage());
         } catch (RuntimeException exception) {
+            // Logged here: when this failure has also undone the transaction, the error AnalysisJob sees says only
+            // that it was rolled back, not why.
+            log.error("Analysing holding {} failed.", holdingId, exception);
             holding.fail(NOT_PROCESSED);
         }
     }
@@ -218,6 +214,4 @@ public class AnalysisService {
                 .orElseThrow(() -> ApiException.notFound("Portfolio not found."));
     }
 
-    public record HoldingView(Long id, String ticker, String companyName, String status, String statusReason,
-                              String reportType, java.time.LocalDate filingDate, String reportUrl) { }
 }

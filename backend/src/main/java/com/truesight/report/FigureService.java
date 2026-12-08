@@ -51,9 +51,10 @@ public class FigureService {
      */
     public void readLatestOf(Long companyId) {
         try {
-            Report report = reports.findFirstByCompanyIdOrderByFilingDateDesc(companyId).orElse(null);
-            if (report == null || report.getFiguresReadAt() != null) return;
-            read(report);
+            // Asked first without the report's text, which is only loaded for a report whose figures are still unread.
+            ReportInfo latest = reports.findFirstInfoByCompanyIdOrderByFilingDateDesc(companyId).orElse(null);
+            if (latest == null || latest.getFiguresReadAt() != null) return;
+            reports.findById(latest.getId()).ifPresent(this::read);
         } catch (RuntimeException failure) {
             log.warn("Dependency figures of company {} could not be read; they will be tried again: {}",
                     companyId, failure.getMessage());

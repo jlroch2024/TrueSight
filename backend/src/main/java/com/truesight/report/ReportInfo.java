@@ -19,4 +19,7 @@ public interface ReportInfo {
     String getUrl();
 
     Instant getCreatedAt();
+
+    /** When the report's dependency figures were read, or null if they never were. */
+    Instant getFiguresReadAt();
 }
