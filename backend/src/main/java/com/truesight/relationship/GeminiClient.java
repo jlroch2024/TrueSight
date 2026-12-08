@@ -118,15 +118,17 @@ public class GeminiClient {
     private final String apiKey;
     private final String model;
     private final AiCallLog calls;
+    private final AiDailyLimit dailyLimit;
 
     @Autowired
     public GeminiClient(@Value("${truesight.gemini.api-key}") String apiKey,
-                        @Value("${truesight.gemini.model}") String model, AiCallLog calls) {
-        this(RestClient.builder().requestFactory(requestFactory()), apiKey, model, calls);
+                        @Value("${truesight.gemini.model}") String model, AiCallLog calls, AiDailyLimit dailyLimit) {
+        this(RestClient.builder().requestFactory(requestFactory()), apiKey, model, calls, dailyLimit);
     }
 
     /** For tests, which pass a builder bound to a fake server. */
-    GeminiClient(RestClient.Builder builder, String apiKey, String model, AiCallLog calls) {
+    GeminiClient(RestClient.Builder builder, String apiKey, String model, AiCallLog calls, AiDailyLimit dailyLimit) {
+        this.dailyLimit = dailyLimit;
         this.client = builder.build();
         this.apiKey = apiKey;
         this.model = model;
@@ -165,6 +167,8 @@ public class GeminiClient {
 
     /** As {@link #generate(AiRequest)}, with the caller's JSON response schema. */
     public AiAnswer generate(AiRequest request, Map<String, Object> responseSchema) {
+        // Past today's limit nothing is sent, and nothing is recorded: no call was made.
+        dailyLimit.requireRoom();
         Instant startedAt = Instant.now();
         long started = System.nanoTime();
         try {

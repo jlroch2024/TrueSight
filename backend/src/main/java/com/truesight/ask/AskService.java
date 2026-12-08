@@ -10,6 +10,7 @@ import com.truesight.news.AlertsResponse;
 import com.truesight.portfolio.HoldingResponse;
 import com.truesight.portfolio.HoldingService;
 import com.truesight.relationship.GeminiClient;
+import com.truesight.relationship.ReadingLimit;
 import com.truesight.relationship.RelationshipResponse;
 import com.truesight.relationship.RelationshipService;
 import com.truesight.user.CurrentUser;
@@ -115,8 +116,11 @@ public class AskService {
         try {
             answer = gemini.generate(new AiRequest(AiPurpose.ASK, prompt, null, recorded), SCHEMA);
         } catch (GeminiClient.GeminiException e) {
-            // The AI being out of reach is not the user's mistake: tell them, in the AI client's own readable words.
-            throw new ApiException(HttpStatus.BAD_GATEWAY, e.getMessage());
+            // The AI being out of reach is not the user's mistake: tell them, in the AI client's own readable words. Past
+            // today's AI limit, it is a 429, as for too many questions in a minute.
+            HttpStatus status = e instanceof ReadingLimit.ReachedException ? HttpStatus.TOO_MANY_REQUESTS
+                    : HttpStatus.BAD_GATEWAY;
+            throw new ApiException(status, e.getMessage());
         }
 
         Parsed parsed = parse(answer);

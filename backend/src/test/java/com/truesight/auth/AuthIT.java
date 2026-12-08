@@ -124,6 +124,23 @@ class AuthIT {
     }
 
     @Test
+    void tenWrongPasswordsStopTheEmailsLoginsEvenWithTheRightPassword() throws Exception {
+        String email = "guessed-" + java.util.UUID.randomUUID() + "@example.com";
+        signUp(email, "right-password");
+        for (int i = 0; i < 10; i++) {
+            mockMvc.perform(post("/api/auth/login").contentType(MediaType.APPLICATION_JSON)
+                            .content("{\"email\":\"" + email + "\",\"password\":\"guess-" + i + "\"}"))
+                    .andExpect(status().isUnauthorized());
+        }
+
+        mockMvc.perform(post("/api/auth/login").contentType(MediaType.APPLICATION_JSON)
+                        .content("{\"email\":\"" + email + "\",\"password\":\"right-password\"}"))
+                .andExpect(status().isTooManyRequests())
+                .andExpect(jsonPath("$.message")
+                        .value("Too many wrong passwords for this email. Please wait 15 minutes and try again."));
+    }
+
+    @Test
     void aWrongPasswordAndAnUnknownEmailGiveTheSameMessage() throws Exception {
         signUp("wrong@example.com", "right-password");
 

@@ -617,6 +617,17 @@ describe('holdings', () => {
     await waitFor(() => expect(within(drawer()).queryByRole('listitem', { name: 'NVIDIA (NVDA)' })).not.toBeInTheDocument());
     expect(sentTo('DELETE', '/api/portfolios/7/holdings/1')).toHaveLength(1);
   });
+
+  it('cannotRemoveAHoldingWhileItIsBeingAnalysed', async () => {
+    backend.holdings = [held(AMD, 2), held(LAM, 6), held(NVIDIA, 1, { weight: 18, status: 'ANALYSING' })];
+    renderAt();
+    await graph();
+    await userEvent.click(row('NVIDIA (NVDA)'));
+
+    const remove = within(inspector()).getByRole('button', { name: 'Remove' });
+    expect(remove).toBeDisabled();
+    expect(remove).toHaveAttribute('title', 'Wait for the analysis to finish before removing it.');
+  });
 });
 
 describe('Upload CSV', () => {

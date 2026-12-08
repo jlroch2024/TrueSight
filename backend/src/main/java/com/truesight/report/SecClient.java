@@ -292,9 +292,12 @@ public class SecClient {
     public record SecSearchHit(String accessionNumber, String cik, String companyName, String ticker, String form,
                                String fileType, LocalDate filingDate, String url) {
 
-        /** Whether this file is the annual report itself, not one of its exhibits. */
+        /**
+         * Whether this file is the annual report itself: not one of its exhibits, and not an amendment such as a
+         * 10-K/A, which the search finds under 10-K but which is not a report the reports table can hold.
+         */
         public boolean isTheReport() {
-            return fileType.equals(form);
+            return fileType.equals(form) && (form.equals("10-K") || form.equals("20-F"));
         }
     }
     public record SecFiling(String form, String accessionNumber, LocalDate filingDate, String url) { }

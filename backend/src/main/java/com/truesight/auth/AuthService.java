@@ -27,9 +27,11 @@ public class AuthService {
     private final PasswordEncoder passwords;
     private final TokenService tokens;
     private final AnalystEmails analystEmails;
+    private final AuthRateLimit limits;
 
     public AuthService(UserRepository users, PasswordEncoder passwords, TokenService tokens,
-                       AnalystEmails analystEmails) {
+                       AnalystEmails analystEmails, AuthRateLimit limits) {
+        this.limits = limits;
         this.users = users;
         this.passwords = passwords;
         this.tokens = tokens;
@@ -40,9 +42,11 @@ public class AuthService {
     public record LoggedIn(String token, String email, String role) {
     }
 
+    /** Signs up from {@code address}, the caller's IP address, which may make only so many accounts an hour. */
     @Transactional
-    public LoggedIn signUp(String email, String password) {
+    public LoggedIn signUp(String email, String password, String address) {
         String normalised = normalise(email);
+        limits.takeSignUp(address);
         if (users.existsByEmail(normalised)) {
             throw ApiException.conflict("This email is already registered.");
         }
@@ -54,10 +58,16 @@ public class AuthService {
     }
 
     public LoggedIn logIn(String email, String password) {
-        User user = users.findByEmail(normalise(email))
+        String normalised = normalise(email);
+        limits.checkLogIn(normalised);
+        User user = users.findByEmail(normalised)
                 .filter(found -> found.getPasswordHash() != null)
                 .filter(found -> passwords.matches(password, found.getPasswordHash()))
-                .orElseThrow(() -> ApiException.unauthorized(WRONG_LOGIN));
+                .orElse(null);
+        if (user == null) {
+            limits.loginFailed(normalised);
+            throw ApiException.unauthorized(WRONG_LOGIN);
+        }
         return new LoggedIn(tokens.issue(user), user.getEmail(), user.getRole().name());
     }
 

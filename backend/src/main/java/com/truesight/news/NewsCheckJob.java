@@ -2,6 +2,7 @@ package com.truesight.news;
 
 import com.truesight.common.DatabaseLock;
 import com.truesight.relationship.GeminiClient;
+import com.truesight.relationship.ReadingLimit;
 import com.truesight.report.SecClient;
 import org.springframework.scheduling.annotation.Async;
 import org.springframework.stereotype.Component;
@@ -91,7 +92,9 @@ public class NewsCheckJob {
             // The AI is not answering, so the later rounds could not be judged either: the check stops here and fails.
             // What the earlier rounds fetched is kept, and the articles the AI did not judge stay unassessed, so the
             // next Check News judges them (and fetches the rounds it did not reach).
-            service.fail(portfolioId, NewsAssessor.AI_FAILED);
+            // Past today's AI limit, the check says so rather than that the AI failed.
+            service.fail(portfolioId, exception instanceof ReadingLimit.ReachedException ? exception.getMessage()
+                    : NewsAssessor.AI_FAILED);
         } catch (RuntimeException exception) {
             service.fail(portfolioId, "News could not be checked. Please try again later.");
         }
