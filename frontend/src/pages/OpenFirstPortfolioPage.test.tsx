@@ -48,7 +48,7 @@ describe('OpenFirstPortfolioPage', () => {
 
     renderAtRoot();
 
-    expect(await screen.findByText('Cannot reach the server. Is the backend running?')).toBeInTheDocument();
+    expect(await screen.findByText('TrueSight could not be reached. Check your connection and try again.')).toBeInTheDocument();
     expect(screen.getByRole('button', { name: 'Open My Portfolios' })).toBeInTheDocument();
   });
 

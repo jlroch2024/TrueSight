@@ -14,9 +14,9 @@ import java.time.LocalDate;
 /**
  * A company's annual report, saved as plain text. One row of the {@code reports} table.
  *
- * <p>{@code form} is "10-K" for a US company or "20-F" for a foreign one. {@code accessionNumber} is the SEC's own
- * number for the filing, which is how the same report is never downloaded twice. {@code url} opens the original on
- * the SEC website.
+ * <p>{@code form} is "10-K" for a US company, "20-F" for a foreign one or "40-F" for a Canadian one.
+ * {@code accessionNumber} is the SEC's own number for the filing, which is how the same report is never downloaded
+ * twice. {@code url} opens the original on the SEC website: for a 40-F, its annual information form.
  *
  * <p>A report belongs to the company, not to any portfolio: reports are public, so one download serves everybody.
  */

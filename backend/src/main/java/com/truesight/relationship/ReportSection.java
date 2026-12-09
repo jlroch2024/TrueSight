@@ -13,6 +13,8 @@ import java.util.regex.Pattern;
  * <ul>
  *   <li>10-K: from "Item 1. Business" up to "Item 2. Properties", which includes Item 1A Risk Factors.</li>
  *   <li>20-F: from "Item 3. Key Information" up to "Item 5. Operating and Financial Review(s) (and Prospects)".</li>
+ *   <li>40-F: the whole annual information form. It has no numbered items, and its business and risk headings are
+ *       worded differently by each filer.</li>
  * </ul>
  *
  * <p>Headings match any kind of space (a non-breaking or thin space too), and "Item 3.A". A mention of a heading in a
@@ -70,7 +72,7 @@ public final class ReportSection {
     private ReportSection() {
     }
 
-    /** The text to send to the AI for a report of this form ("10-K" or "20-F"). */
+    /** The text to send to the AI for a report of this form ("10-K", "20-F" or "40-F"). */
     public static String forAi(String form, String reportText) {
         int[] stretch = stretch(form, reportText);
         if (stretch == null) {

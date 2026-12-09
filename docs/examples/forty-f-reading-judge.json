@@ -1,0 +1,178 @@
+{
+ "inTextSent": [
+  11,
+  11
+ ],
+ "outsideTextSent": [
+  0,
+  3
+ ],
+ "reports": {
+  "MGA": {
+   "charactersSent": 183500,
+   "missed": [],
+   "answer": [
+    {
+     "company": "General Motors",
+     "alsoKnownAs": "GM",
+     "commonName": "General Motors",
+     "ticker": "GM",
+     "relationship": "CUSTOMER",
+     "provides": "automotive parts and systems",
+     "quote": "Although we supply parts to all major OEMs, a significant majority of our sales are to six customers: General Motors, Mercedes-Benz, Ford, BMW, Volkswagen and Stellantis.",
+     "criticality": "",
+     "criticalityQuote": ""
+    },
+    {
+     "company": "Mercedes-Benz",
+     "alsoKnownAs": "",
+     "commonName": "Mercedes-Benz",
+     "ticker": "MBG.DE",
+     "relationship": "CUSTOMER",
+     "provides": "automotive parts and systems",
+     "quote": "Although we supply parts to all major OEMs, a significant majority of our sales are to six customers: General Motors, Mercedes-Benz, Ford, BMW, Volkswagen and Stellantis.",
+     "criticality": "",
+     "criticalityQuote": ""
+    },
+    {
+     "company": "Ford",
+     "alsoKnownAs": "",
+     "commonName": "Ford",
+     "ticker": "F",
+     "relationship": "CUSTOMER",
+     "provides": "automotive parts and systems",
+     "quote": "Although we supply parts to all major OEMs, a significant majority of our sales are to six customers: General Motors, Mercedes-Benz, Ford, BMW, Volkswagen and Stellantis.",
+     "criticality": "",
+     "criticalityQuote": ""
+    },
+    {
+     "company": "BMW",
+     "alsoKnownAs": "",
+     "commonName": "BMW",
+     "ticker": "BMW.DE",
+     "relationship": "CUSTOMER",
+     "provides": "automotive parts and systems",
+     "quote": "Although we supply parts to all major OEMs, a significant majority of our sales are to six customers: General Motors, Mercedes-Benz, Ford, BMW, Volkswagen and Stellantis.",
+     "criticality": "",
+     "criticalityQuote": ""
+    },
+    {
+     "company": "Volkswagen",
+     "alsoKnownAs": "",
+     "commonName": "Volkswagen",
+     "ticker": "VOW3.DE",
+     "relationship": "CUSTOMER",
+     "provides": "automotive parts and systems",
+     "quote": "Although we supply parts to all major OEMs, a significant majority of our sales are to six customers: General Motors, Mercedes-Benz, Ford, BMW, Volkswagen and Stellantis.",
+     "criticality": "",
+     "criticalityQuote": ""
+    },
+    {
+     "company": "Stellantis",
+     "alsoKnownAs": "",
+     "commonName": "Stellantis",
+     "ticker": "STLA",
+     "relationship": "CUSTOMER",
+     "provides": "automotive parts and systems",
+     "quote": "Although we supply parts to all major OEMs, a significant majority of our sales are to six customers: General Motors, Mercedes-Benz, Ford, BMW, Volkswagen and Stellantis.",
+     "criticality": "",
+     "criticalityQuote": ""
+    },
+    {
+     "company": "Toyota",
+     "alsoKnownAs": "",
+     "commonName": "Toyota",
+     "ticker": "7203.T",
+     "relationship": "CUSTOMER",
+     "provides": "automotive parts and systems",
+     "quote": "We are also involved with a number of supplier diversity advocacy events, conferences, and procurement fairs, including many organized by our OEM customers, such as GM Supplier Inclusion Board, Stellantis MatchMaker, BMW Supplier Diversity Conference, Toyota Opportunity Exchange and Honda Network Partnership.",
+     "criticality": "",
+     "criticalityQuote": ""
+    },
+    {
+     "company": "Honda",
+     "alsoKnownAs": "",
+     "commonName": "Honda",
+     "ticker": "7267.T",
+     "relationship": "CUSTOMER",
+     "provides": "automotive parts and systems",
+     "quote": "We are also involved with a number of supplier diversity advocacy events, conferences, and procurement fairs, including many organized by our OEM customers, such as GM Supplier Inclusion Board, Stellantis MatchMaker, BMW Supplier Diversity Conference, Toyota Opportunity Exchange and Honda Network Partnership.",
+     "criticality": "",
+     "criticalityQuote": ""
+    }
+   ]
+  },
+  "CCJ": {
+   "charactersSent": 98689,
+   "missed": [
+    "Orano"
+   ],
+   "answer": [
+    {
+     "company": "JV Inkai",
+     "alsoKnownAs": "Inkai",
+     "commonName": "JV Inkai",
+     "ticker": "",
+     "relationship": "SUPPLIER",
+     "provides": "uranium",
+     "quote": "Annual uranium sales contracts between JV Inkai and a Cameco subsidiary to purchase Cameco’s share of JV Inkai’s production are concluded each year, as well as similar contracts between JV Inkai and KAP to purchase KAP’s share of JV Inkai’s production.",
+     "criticality": "",
+     "criticalityQuote": ""
+    },
+    {
+     "company": "Bruce Power",
+     "alsoKnownAs": "",
+     "commonName": "Bruce Power",
+     "ticker": "",
+     "relationship": "CUSTOMER",
+     "provides": "fuel bundles and UO2",
+     "quote": "A substantial portion of CFM’s business is the supply of fuel bundles to the Bruce Power A and B nuclear units in Ontario.",
+     "criticality": "",
+     "criticalityQuote": ""
+    }
+   ]
+  },
+  "TECK": {
+   "charactersSent": 65141,
+   "missed": [
+    "Royal Gold",
+    "Franco-Nevada"
+   ],
+   "answer": [
+    {
+     "company": "BC Hydro",
+     "alsoKnownAs": "",
+     "commonName": "BC Hydro",
+     "ticker": "",
+     "relationship": "SUPPLIER",
+     "provides": "power",
+     "quote": "Power is supplied by BC Hydro through a 138-kilovolt line that terminates at the Nicola substation east of Merritt.",
+     "criticality": "",
+     "criticalityQuote": ""
+    },
+    {
+     "company": "Agrium Canada Partnership",
+     "alsoKnownAs": "",
+     "commonName": "Agrium Canada Partnership",
+     "ticker": "",
+     "relationship": "SUPPLIER",
+     "provides": "ammonia",
+     "quote": "Other major contracts include the collective agreement, next scheduled for renewal in May 2027, and an ammonia supply agreement with Agrium Canada Partnership.",
+     "criticality": "",
+     "criticalityQuote": ""
+    },
+    {
+     "company": "AES Andes S.A.",
+     "alsoKnownAs": "",
+     "commonName": "AES Andes",
+     "ticker": "",
+     "relationship": "SUPPLIER",
+     "provides": "power",
+     "quote": "QBSA has long-term arrangements with AES Andes S.A. and transitioned to renewable energy for all of the power required for the operation of Quebrada Blanca in October 2025.",
+     "criticality": "",
+     "criticalityQuote": ""
+    }
+   ]
+  }
+ }
+}

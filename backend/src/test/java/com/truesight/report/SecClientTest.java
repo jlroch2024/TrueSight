@@ -147,6 +147,68 @@ class SecClientTest {
         assertThat(sec.latestAnnualFiling(NVIDIA_CIK).accessionNumber()).isEqualTo("0001045810-26-000021");
     }
 
+    // ---- 40-F: a Canadian company's annual report, read from its annual information form ----------------------------
+
+    private static final String MAGNA_CIK = "0000749098";
+
+    @Test
+    void aCanadianCompanysLatestAnnualFilingIsItsFortyF() {
+        SecClient sec = secAnswering(MAGNA_CIK, Examples.secSubmissionsMagna());
+
+        SecClient.SecFiling filing = sec.latestAnnualFiling(MAGNA_CIK);
+
+        assertThat(filing.form()).isEqualTo("40-F");
+        assertThat(filing.accessionNumber()).isEqualTo("0001193125-26-128771");
+        assertThat(filing.filingDate()).hasToString("2026-03-27");
+        assertThat(filing.url())
+                .isEqualTo("https://www.sec.gov/Archives/edgar/data/749098/000119312526128771/d20215d40f.htm");
+    }
+
+    @Test
+    void aFortyFIsReadFromItsExhibitNinetyNineOneTheAnnualInformationForm() {
+        RestClient.Builder builder = RestClient.builder();
+        MockRestServiceServer server = MockRestServiceServer.bindTo(builder).build();
+        SecClient sec = new SecClient(builder.build(), JsonMapper.builder().build(), 10);
+        String folder = "https://www.sec.gov/Archives/edgar/data/749098/000119312526128771/";
+        server.expect(requestTo(folder + "index.json"))
+                .andRespond(withSuccess(Examples.secIndexMagna(), MediaType.APPLICATION_JSON));
+
+        SecClient.SecFiling document = sec.withReportDocument(new SecClient.SecFiling("40-F", "0001193125-26-128771",
+                java.time.LocalDate.parse("2026-03-27"), folder + "d20215d40f.htm"));
+
+        server.verify();
+        // Exhibit 99.1 is the form itself; its printer-friendly copy (dex9911.pdf) and exhibits 99.2 on are not.
+        assertThat(document.url()).isEqualTo(folder + "d20215dex991.htm");
+        assertThat(document.accessionNumber()).isEqualTo("0001193125-26-128771");
+    }
+
+    @Test
+    void aFortyFWithNoExhibitNinetyNineOneIsReadFromItsOwnDocument() {
+        RestClient.Builder builder = RestClient.builder();
+        MockRestServiceServer server = MockRestServiceServer.bindTo(builder).build();
+        SecClient sec = new SecClient(builder.build(), JsonMapper.builder().build(), 10);
+        String folder = "https://www.sec.gov/Archives/edgar/data/16868/000110465926010352/";
+        server.expect(requestTo(folder + "index.json"))
+                .andRespond(withSuccess(Examples.secIndexCnRail(), MediaType.APPLICATION_JSON));
+        SecClient.SecFiling filing = new SecClient.SecFiling("40-F", "0001104659-26-010352",
+                java.time.LocalDate.parse("2026-02-04"), folder + "tm261145d1_40f.htm");
+
+        assertThat(sec.withReportDocument(filing)).isEqualTo(filing);
+        server.verify();
+    }
+
+    @Test
+    void aTenKIsReadFromItsOwnDocumentWithoutAskingTheSec() {
+        RestClient.Builder builder = RestClient.builder();
+        MockRestServiceServer server = MockRestServiceServer.bindTo(builder).build();
+        SecClient sec = new SecClient(builder.build(), JsonMapper.builder().build(), 10);
+        SecClient.SecFiling filing = new SecClient.SecFiling("10-K", "0001045810-26-000021",
+                java.time.LocalDate.parse("2026-02-25"), "https://www.sec.gov/Archives/edgar/data/1045810/x/nvda.htm");
+
+        assertThat(sec.withReportDocument(filing)).isEqualTo(filing);
+        server.verify();
+    }
+
     // ---- the ticker list: downloaded once a day, not once per ticker -----------------------------------------------
 
     // The body has the shape of the SEC's company_tickers.json (a number for each row, with cik_str, ticker and title).

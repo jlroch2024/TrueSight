@@ -127,9 +127,14 @@ public class HistoryService {
                         report.getUrl(), edgesByReport.getOrDefault(report.getId(), List.of())))
                 .toList();
 
+        // A relationship carried as Not Listed is asked about again each later year, with the same report: each
+        // report and company is searched for once in this request, and each company's names are read once.
+        Map<String, Boolean> searched = new HashMap<>();
+        Map<Long, String> patterns = new HashMap<>();
         List<HistoryResponse.Year> years = HistoryTimeline.years(sources,
                 (source, companyId) -> !rejected.contains(source.reportId() + "-" + companyId)
-                        && reportNames(source.reportId(), companyId));
+                        && searched.computeIfAbsent(source.reportId() + "-" + companyId, key -> reportNames(
+                        source.reportId(), patterns.computeIfAbsent(companyId, this::namePattern))));
         Set<Long> named = new LinkedHashSet<>();
         years.forEach(year -> year.relationships().forEach(entry -> {
             named.add(entry.companyId());
@@ -146,17 +151,21 @@ public class HistoryService {
                 unread, unreadHoldings, companyIds.size(), years, companies);
     }
 
-    /** Whether the report's own text has any name the company is known by, as whole words. */
-    private boolean reportNames(Long reportId, Long companyId) {
+    /** Whether the report's own text matches the company's {@link #namePattern}. */
+    private boolean reportNames(Long reportId, String pattern) {
+        return !pattern.isEmpty() && reports.textMatches(reportId, pattern);
+    }
+
+    /** Every name the company is known by, as whole words, in one pattern; empty when it has no name. */
+    private String namePattern(Long companyId) {
         Set<String> names = new LinkedHashSet<>();
         companyRecords.findById(companyId).ifPresent(company -> {
             names.add(company.getName());
             names.add(displayNames.of(company));
         });
         companyNames.findByCompanyId(companyId).forEach(name -> names.add(name.getName()));
-        String pattern = names.stream().filter(name -> name != null && !name.isBlank())
+        return names.stream().filter(name -> name != null && !name.isBlank())
                 .map(HistoryService::wholeWords).collect(Collectors.joining("|"));
-        return !pattern.isEmpty() && reports.textMatches(reportId, pattern);
     }
 
     /** A name as a PostgreSQL pattern: its punctuation taken literally, any spacing, and whole words only. */

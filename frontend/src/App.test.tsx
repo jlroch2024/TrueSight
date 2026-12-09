@@ -54,7 +54,7 @@ describe('App', () => {
 
     renderAt('/');
 
-    expect(await screen.findByText('Cannot reach the server. Is the backend running?')).toBeInTheDocument();
+    expect(await screen.findByText('TrueSight could not be reached. Check your connection and try again.')).toBeInTheDocument();
   });
 
   it('shows Page Not Found for an unknown address', () => {

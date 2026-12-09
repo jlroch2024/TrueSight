@@ -61,6 +61,12 @@ Real data to build and test against, so every story can start on day 1 and tests
 | `gemini-name-search-ceva.json` | Gemini's full, unchanged API response to the name search prompt for the passages of that 10-K that name Cirrus Logic: Cirrus Logic is CEVA's customer, for IP licenses | Find Who Names My Holding, so tests never call Gemini |
 | `gemini-name-search-skyworks.json`, `gemini-name-search-aeluma.json`, `gemini-name-search-zrcn.json` | Gemini's full, unchanged API responses to the same prompt for the passages naming Cirrus Logic in the three other reports of that search that have any: each an empty list | How Often the Name Search Is Right |
 | `name-search-labels.csv` | The hand label (CUSTOMER, SUPPLIER or NEITHER: what the passages say Cirrus Logic is to the company) of each report whose passages were sent to Gemini, made before seeing Gemini's answer, beside Gemini's answer | How Often the Name Search Is Right |
+| `sec-submissions-magna.json` | Magna International's real SEC submissions list (https://data.sec.gov/submissions/CIK0000749098.json, fetched 9 December 2026), trimmed to its `filings.recent` arrays, which are unchanged. Its newest annual report is a 40-F | Read 40-F Annual Reports: `SecClientTest` |
+| `sec-index-magna-0001193125-26-128771.json` | The unchanged folder listing (`index.json`) of Magna's 40-F filed 2026-03-27, fetched 9 December 2026. Its annual information form is exhibit 99.1, `d20215dex991.htm` | Read 40-F Annual Reports: `SecClientTest` |
+| `sec-index-cn-rail-0001104659-26-010352.json` | The unchanged folder listing of Canadian National Railway's 40-F filed 2026-02-04, fetched 9 December 2026. It has no exhibit 99.1: CN files its annual information form separately | Read 40-F Annual Reports: `SecClientTest` |
+| `measure_forty_f.py` | Sends three 40-F annual information forms (MGA, CCJ, TECK) to Gemini as the app reads them, and scores the links against the hand labels in the script. Run it by hand from the repository root with the three exhibits saved as `<ticker>.htm` (addresses in the script) and jsoup's jar: `python docs/examples/measure_forty_f.py <folder> <jsoup jar>`. Never from a test | Read 40-F Annual Reports |
+| `ExtractText.java` | Writes a filing's plain text with `ReportTextExtractor.extract`. Used by `measure_forty_f.py` | Read 40-F Annual Reports |
+| `forty-f-reading-judge.json` | Gemini's real answers to that measurement, run on 9 December 2026 | Read 40-F Annual Reports |
 
 **Which filings `report-section-filings.json` holds (TS-229).** The audit's own 29 filings, from its table of 3 November 2026 and the text it saved of each: AAPL, MSFT, AMZN, F, GM, BA, WMT, NKE, INTC, TXN, PFE, CAT, DE, HON, LMT, MU, AMAT, TM, SAP, NVO, BABA, INFY, UL, HMC, SHEL, TSM, SKM, SONY and RIO. Each entry's `address` and `filingDate` say which filing. The story's trial found 21 sections and 8 whole reports; this finds 24 and 5, on purpose. The story's own mention rule rejects "Item 5. Operating and Financial Review **and Prospects**" (the lower-case "and" after the match reads as a sentence), so HMC, SONY and INFY, which the story said failed "for a reason not looked into", fell back to the whole report. `ReportSection` now lets the 20-F end title include "and Prospects", and their sections start and end on their real Item 3 and Item 5 headings. The five that still use the whole report are HON, INTC, RIO, SHEL and UL, as in the story. `ReportSectionTest` checks the Java code against the same rules written again in `make_report_section_filings.py`.
 
@@ -75,6 +81,23 @@ Real data to build and test against, so every story can start on day 1 and tests
 | Intel 10-K | 199,963 | ASML | none |
 
 About 37,600 tokens in and 6,000 out (with thinking) per report. Ultium Cells is the one miss inside a section: the section alone did find it, so more text is not free of risk, as the story said. Links Gemini gave that the labels do not cover (such as Huawei for Qualcomm, SFA Semicon for Cirrus Logic and TSMC for Intel) are not scored, and have not been checked against the reports.
+
+**How well 40-F annual reports are read.** A Canadian company files its annual report as a 40-F. The 40-F's own
+document is mostly a cover, so the app reads exhibit 99.1, the annual information form (`SecClient.withReportDocument`).
+The form has no numbered items, so `ReportSection` sends it whole: over 200,000 characters, its supplier and customer
+paragraphs first, then its supply-chain ones. Measured on real Gemini on 9 December 2026 with `measure_forty_f.py`, on
+three forms labelled by hand from their text the same day, before any Gemini call:
+
+| Report | Characters sent | Found | Missed |
+|---|---|---|---|
+| Magna International 40-F | 183,500 | General Motors, Mercedes-Benz, Ford, BMW, Volkswagen, Stellantis (and Toyota and Honda, not labelled) | none |
+| Cameco 40-F | 98,689 | JV Inkai, Bruce Power | Orano (outside the text sent) |
+| Teck Resources 40-F | 65,141 | BC Hydro, Agrium Canada, AES Andes | Royal Gold and Franco-Nevada (outside the text sent) |
+
+**11 of 11** labelled links inside the text sent were found, and **0 of 3** outside it. The three outside are named
+only in paragraphs with none of `ReportSection`'s supplier or supply-chain words (a toll milling agreement, gold and
+silver streams), so they are never sent. About 22,100 tokens in and 5,100 out (with thinking) per report. The labels
+were written by Claude, not yet checked by the team.
 
 ## Where It Came From
 

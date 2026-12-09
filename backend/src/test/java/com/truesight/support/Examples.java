@@ -264,6 +264,21 @@ public final class Examples {
         return read("sec-index-cirrus-0000772406-26-000018.json");
     }
 
+    /** Magna International's SEC filing list, its filings.recent arrays unchanged. */
+    public static String secSubmissionsMagna() {
+        return read("sec-submissions-magna.json");
+    }
+
+    /** The unchanged folder listing of Magna's 40-F filed 2026-03-27. */
+    public static String secIndexMagna() {
+        return read("sec-index-magna-0001193125-26-128771.json");
+    }
+
+    /** The unchanged folder listing of CN Rail's 40-F filed 2026-02-04, which has no exhibit 99.1. */
+    public static String secIndexCnRail() {
+        return read("sec-index-cn-rail-0001104659-26-010352.json");
+    }
+
     /** docs/examples/README.md, which states how often Gemini agreed with {@link #newsLabels()}. */
     public static String readme() {
         return read("README.md");
