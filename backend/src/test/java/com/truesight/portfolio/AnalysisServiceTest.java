@@ -14,6 +14,7 @@ import com.truesight.config.WorkRecovery;
 import com.truesight.config.WorkerHeartbeat;
 import com.truesight.relationship.ReportReading;
 import com.truesight.report.Report;
+import com.truesight.report.ReportInfo;
 import com.truesight.report.ReportReader;
 import com.truesight.report.ReportRepository;
 import com.truesight.report.SecClient;
@@ -235,6 +236,12 @@ class AnalysisServiceTest {
         readReport.setFiguresReadAt(java.time.Instant.now());
         when(reports.findFirstByCompanyIdOrderByFilingDateDesc(201L)).thenReturn(Optional.of(unreadReport));
         when(reports.findFirstByCompanyIdOrderByFilingDateDesc(202L)).thenReturn(Optional.of(readReport));
+        // Whether the figures were read is asked without the report's text.
+        ReportInfo unreadInfo = mock(ReportInfo.class);
+        ReportInfo readInfo = mock(ReportInfo.class);
+        when(readInfo.getFiguresReadAt()).thenReturn(readReport.getFiguresReadAt());
+        when(reports.findFirstInfoByCompanyIdOrderByFilingDateDesc(201L)).thenReturn(Optional.of(unreadInfo));
+        when(reports.findFirstInfoByCompanyIdOrderByFilingDateDesc(202L)).thenReturn(Optional.of(readInfo));
         // Both reports were read for relationships from their full text already: only the figures are missing.
         when(reading.readFromItsFullText(unreadReport)).thenReturn(true);
         when(reading.readFromItsFullText(readReport)).thenReturn(true);

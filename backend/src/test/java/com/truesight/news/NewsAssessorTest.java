@@ -57,7 +57,7 @@ class NewsAssessorTest {
 
         ExecutorService oneWorker = Executors.newSingleThreadExecutor();
         try {
-            NewsAssessor assessor = new NewsAssessor(newsCheck, articles, assessments, gemini, calls, oneWorker, tryLockAlwaysFree(), new com.truesight.support.NoTransactions());
+            NewsAssessor assessor = new NewsAssessor(newsCheck, articles, assessments, gemini, calls, oneWorker, tryLockAlwaysFree(), new com.truesight.support.NoTransactions(), new com.truesight.config.LongWork(4));
             assessor.run(1L);
 
             assertThat(sample.size()).isGreaterThan(20);

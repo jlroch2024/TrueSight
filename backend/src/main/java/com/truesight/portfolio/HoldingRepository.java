@@ -51,6 +51,16 @@ public interface HoldingRepository extends JpaRepository<Holding, Long> {
             + "(select worker.id from Worker worker where worker.lastSeenAt > :cutoff)))")
     int failInterrupted(@Param("reason") String reason, @Param("self") UUID self, @Param("cutoff") Instant cutoff);
 
+    /**
+     * Marks one holding Failed, with {@code reason}, only if it is still Analysing: for an analysis that stopped on an
+     * error it could not record itself. Returns how many it changed (0 or 1).
+     */
+    @Modifying(clearAutomatically = true, flushAutomatically = true)
+    @Query("update Holding holding set holding.status = com.truesight.portfolio.HoldingStatus.FAILED, "
+            + "holding.statusReason = :reason "
+            + "where holding.id = :id and holding.status = com.truesight.portfolio.HoldingStatus.ANALYSING")
+    int failIfAnalysing(@Param("id") Long id, @Param("reason") String reason);
+
     /** {@link #failInterrupted} for one portfolio's holdings. */
     @Modifying(clearAutomatically = true, flushAutomatically = true)
     @Query("update Holding holding set holding.status = com.truesight.portfolio.HoldingStatus.FAILED, "

@@ -5,7 +5,7 @@ import com.truesight.company.Company;
 import com.truesight.company.CompanyDisplayNames;
 import com.truesight.company.CompanyRepository;
 import com.truesight.news.AlertRepository;
-import com.truesight.report.Report;
+import com.truesight.report.ReportInfo;
 import com.truesight.report.ReportRepository;
 import com.truesight.report.SupplierReader;
 import com.truesight.user.CurrentUser;
@@ -166,8 +166,9 @@ public class HoldingService {
     private HoldingResponse toResponse(Holding holding, SupplierReader.Progress progress) {
         Company company = holding.getCompanyId() == null ? null
                 : companies.findById(holding.getCompanyId()).orElse(null);
-        Report report = holding.getCompanyId() == null ? null
-                : reports.findFirstByCompanyIdOrderByFilingDateDesc(holding.getCompanyId()).orElse(null);
+        // Without the report's text: this list is asked for every moment while the portfolio is analysed.
+        ReportInfo report = holding.getCompanyId() == null ? null
+                : reports.findFirstInfoByCompanyIdOrderByFilingDateDesc(holding.getCompanyId()).orElse(null);
         return new HoldingResponse(
                 holding.getId(),
                 holding.getTicker(),

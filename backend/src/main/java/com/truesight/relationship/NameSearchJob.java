@@ -1,5 +1,6 @@
 package com.truesight.relationship;
 
+import com.truesight.config.LongWork;
 import com.truesight.report.SecClient;
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
@@ -33,9 +34,11 @@ public class NameSearchJob {
     private final SecondCheckPassService secondChecks;
     private final HighlightJob highlights;
     private final Executor analysisExecutor;
+    private final LongWork longWork;
 
     public NameSearchJob(NameSearcher searcher, SecondCheckPassService secondChecks, HighlightJob highlights,
-                         @Qualifier("analysisExecutor") Executor analysisExecutor) {
+                         @Qualifier("analysisExecutor") Executor analysisExecutor, LongWork longWork) {
+        this.longWork = longWork;
         this.searcher = searcher;
         this.secondChecks = secondChecks;
         this.highlights = highlights;
@@ -85,7 +88,7 @@ public class NameSearchJob {
     private boolean readOne(NameSearcher.Holder holder, SecClient.SecSearchHit hit) {
         Long reportId;
         try {
-            reportId = searcher.read(holder, hit);
+            reportId = longWork.call(() -> searcher.read(holder, hit));
         } catch (ReadingLimit.ReachedException limit) {
             throw limit;
         } catch (GeminiClient.GeminiException exception) {
