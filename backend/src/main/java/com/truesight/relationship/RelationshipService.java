@@ -11,7 +11,7 @@ import com.truesight.portfolio.PortfolioRepository;
 import com.truesight.report.Concentration;
 import com.truesight.report.ConcentrationMeasure;
 import com.truesight.report.ConcentrationRepository;
-import com.truesight.report.Report;
+import com.truesight.report.ReportInfo;
 import com.truesight.report.ReportRepository;
 import com.truesight.report.SupplierReader;
 import com.truesight.user.CurrentUser;
@@ -109,9 +109,11 @@ public class RelationshipService {
         Map<Long, Company> companyById = companies.findAllById(companyIds).stream()
                 .collect(Collectors.toMap(Company::getId, Function.identity()));
         Map<Long, Relationship> agreeing = agreement.of(found);
-        Map<Long, Report> reportById = reports.findAllById(java.util.stream.Stream.concat(found.stream(), agreeing.values().stream())
-                        .map(Relationship::getReportId).collect(Collectors.toSet()))
-                .stream().collect(Collectors.toMap(Report::getId, Function.identity()));
+        // Without the reports' text: every graph, answer, briefing and review list comes through here.
+        Set<Long> reportIds = java.util.stream.Stream.concat(found.stream(), agreeing.values().stream())
+                .map(Relationship::getReportId).collect(Collectors.toSet());
+        Map<Long, ReportInfo> reportById = reportIds.isEmpty() ? Map.of() : reports.findInfoByIdIn(reportIds)
+                .stream().collect(Collectors.toMap(ReportInfo::getId, Function.identity()));
         Map<Long, List<RelationshipResponse.Highlight>> highlightsById = highlights
                 .findByRelationshipIdInOrderByRelationshipIdAscStartAtAsc(found.stream().map(Relationship::getId).toList())
                 .stream().collect(Collectors.groupingBy(RelationshipHighlight::getRelationshipId, Collectors.mapping(
@@ -121,7 +123,7 @@ public class RelationshipService {
         Map<String, Concentration> figures = latestFigures(found);
 
         return found.stream().map(r -> {
-            Report report = reportById.get(r.getReportId());
+            ReportInfo report = reportById.get(r.getReportId());
             Relationship other = agreeing.get(r.getId());
             return new RelationshipResponse(
                     r.getId(),
@@ -171,7 +173,7 @@ public class RelationshipService {
                 : new RelationshipResponse.Figure(figure.getShare(), figure.getMeasure(), figure.getPeriodEnd());
     }
 
-    private static RelationshipResponse.ReportSummary summaryOf(Report report) {
+    private static RelationshipResponse.ReportSummary summaryOf(ReportInfo report) {
         return new RelationshipResponse.ReportSummary(report.getForm(), report.getFilingDate(), report.getUrl());
     }
 

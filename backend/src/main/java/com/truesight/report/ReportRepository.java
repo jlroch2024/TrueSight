@@ -38,6 +38,15 @@ public interface ReportRepository extends JpaRepository<Report, Long> {
      */
     List<ReportInfo> findInfoByCompanyIdIn(Collection<Long> companyIds);
 
+    /**
+     * The company's newest saved report without its text, for the screens that only say which report it is: the
+     * holdings list is asked for every moment while a portfolio is analysed.
+     */
+    Optional<ReportInfo> findFirstInfoByCompanyIdOrderByFilingDateDesc(Long companyId);
+
+    /** These reports without their text, for the graph, which shows only each one's form, date and address. */
+    List<ReportInfo> findInfoByIdIn(Collection<Long> ids);
+
     @Query("select distinct r.companyId from Report r")
     List<Long> findCompanyIdsWithAReport();
 

@@ -1,5 +1,6 @@
 package com.truesight.news;
 
+import com.truesight.config.LongWork;
 import com.truesight.ai.AiAnswer;
 import com.truesight.ai.AiCallLog;
 import com.truesight.ai.AiPurpose;
@@ -105,11 +106,13 @@ public class NewsAssessor implements NewsCheckStep {
 
     private final DatabaseLock lock;
     private final TransactionTemplate transaction;
+    private final LongWork longWork;
 
     public NewsAssessor(NewsCheckService newsCheck, NewsArticleRepository articles,
                         NewsAssessmentRepository assessments, GeminiClient gemini, AiCallLog calls,
                         @Qualifier("newsBatchExecutor") Executor batchExecutor,
-                        DatabaseLock lock, PlatformTransactionManager transactions) {
+                        DatabaseLock lock, PlatformTransactionManager transactions, LongWork longWork) {
+        this.longWork = longWork;
         this.newsCheck = newsCheck;
         this.articles = articles;
         this.assessments = assessments;
@@ -151,13 +154,14 @@ public class NewsAssessor implements NewsCheckStep {
      * is that check's to judge, so two checks never hold each other up. What is already judged is left out.
      */
     private void judge(List<NewsArticle> batch, Map<Long, String> names) {
-        transaction.executeWithoutResult(status -> {
+        // A place is taken first: the transaction keeps a database connection until the AI has answered.
+        longWork.run(() -> transaction.executeWithoutResult(status -> {
             List<NewsArticle> unjudged = batch.stream()
                     .filter(article -> lock.tryLock("article:" + article.getId()))
                     .filter(article -> !assessments.existsByArticleId(article.getId()))
                     .toList();
             if (!unjudged.isEmpty()) save(unjudged, ask(prompt(unjudged, names), unjudged.size()));
-        });
+        }));
     }
 
     /** The prompt for one batch: each headline numbered from 1, after the name of the company it was found for. */

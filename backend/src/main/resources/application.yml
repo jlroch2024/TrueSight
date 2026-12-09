@@ -15,6 +15,11 @@ spring:
     url: ${DATABASE_URL:jdbc:postgresql://localhost:5530/truesight}
     username: ${DATABASE_USERNAME:truesight}
     password: ${DATABASE_PASSWORD:truesight}
+    hikari:
+      # The most database connections the app opens. Background work may hold 2 x truesight.work.long-work-at-once of
+      # them for minutes (see LongWork), so keep this at least two above that. The live database (db-f1-micro) allows
+      # about 25 in all, and two servers overlap for a moment during a deploy.
+      maximum-pool-size: ${DB_POOL_SIZE:10}
   jpa:
     open-in-view: false
     hibernate:
@@ -46,6 +51,9 @@ truesight:
     # Each server renews its workers row every 30 seconds and looks for interrupted work every minute. Set to false
     # in tests that must not have either running.
     scheduled: ${WORK_SCHEDULED:true}
+    # The most pieces of background work that may each hold a database connection while waiting for the SEC or the AI
+    # (see LongWork). Each can use two connections, so twice this must stay at least two below DB_POOL_SIZE.
+    long-work-at-once: ${LONG_WORK_AT_ONCE:4}
   analysis:
     # Maximum holdings analysed at once; Gemini's default request budget supports four parallel reports.
     parallel: ${ANALYSIS_PARALLEL:4}
