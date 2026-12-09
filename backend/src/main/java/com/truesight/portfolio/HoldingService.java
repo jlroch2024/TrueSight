@@ -5,7 +5,7 @@ import com.truesight.company.Company;
 import com.truesight.company.CompanyDisplayNames;
 import com.truesight.company.CompanyRepository;
 import com.truesight.news.AlertRepository;
-import com.truesight.report.Report;
+import com.truesight.report.ReportInfo;
 import com.truesight.report.ReportRepository;
 import com.truesight.report.SupplierReader;
 import com.truesight.user.CurrentUser;
@@ -18,7 +18,10 @@ import java.io.InputStream;
 import java.math.BigDecimal;
 import java.util.List;
 import java.util.Locale;
+import java.util.Map;
 import java.util.Objects;
+import java.util.Set;
+import java.util.stream.Collectors;
 
 /**
  * Lists a portfolio's holdings, replaces them from an uploaded CSV, and adds, re-weights or removes one.
@@ -65,8 +68,10 @@ public class HoldingService {
     }
 
     /**
-     * Replaces every holding in the portfolio with the file's. The file is read in full before anything is deleted,
-     * and it all happens in one transaction, so a bad file leaves the old holdings as they were.
+     * Replaces the portfolio's holdings with the file's. The file is read in full before anything changes, and it all
+     * happens in one transaction, so a bad file leaves the old holdings as they were. A ticker the portfolio already
+     * holds keeps its holding, with the file's weight, so its analysis and its place in alerts stay; the others are
+     * removed, with any alert left reaching none of the holdings. Refused while the portfolio is being analysed.
      */
     @Transactional
     public List<HoldingResponse> replace(Long portfolioId, MultipartFile file) {
@@ -86,9 +91,21 @@ public class HoldingService {
             throw ApiException.badRequest("The file could not be read.");
         }
 
-        holdings.deleteByPortfolioId(portfolioId);
+        List<Holding> current = holdings.findByPortfolioIdOrderByTickerAsc(portfolioId);
+        refuseWhileAnalysing(current, "Wait for the analysis to finish before uploading new holdings.");
+        Map<String, Holding> held = current.stream()
+                .collect(Collectors.toMap(h -> h.getTicker().toUpperCase(Locale.ROOT), h -> h, (first, second) -> first));
+        Set<String> inFile = rows.stream().map(HoldingCsvReader.Row::ticker).collect(Collectors.toSet());
+        holdings.deleteAll(current.stream().filter(h -> !inFile.contains(h.getTicker().toUpperCase(Locale.ROOT))).toList());
         holdings.flush();
-        holdings.saveAll(rows.stream().map(row -> new Holding(portfolioId, row.ticker(), row.weight())).toList());
+        holdings.saveAll(rows.stream().map(row -> {
+            Holding kept = held.get(row.ticker());
+            if (kept == null) return new Holding(portfolioId, row.ticker(), row.weight());
+            kept.setWeight(row.weight());
+            return kept;
+        }).toList());
+        holdings.flush();
+        alerts.deleteWithoutHoldings(portfolioId);
         return list(portfolioId);
     }
 
@@ -135,9 +152,18 @@ public class HoldingService {
     @Transactional
     public void remove(Long portfolioId, Long holdingId) {
         checkOwned(portfolioId);
-        holdings.delete(findHolding(portfolioId, holdingId));
+        Holding holding = findHolding(portfolioId, holdingId);
+        // Its analysis would otherwise fail when it saves, and could undo the report it was reading.
+        refuseWhileAnalysing(List.of(holding), "Wait for " + holding.getTicker() + "'s analysis to finish before removing it.");
+        holdings.delete(holding);
         holdings.flush();
         alerts.deleteWithoutHoldings(portfolioId);
+    }
+
+    private static void refuseWhileAnalysing(List<Holding> rows, String message) {
+        if (rows.stream().anyMatch(h -> h.getStatus() == HoldingStatus.ANALYSING)) {
+            throw ApiException.conflict(message);
+        }
     }
 
     private Holding findHolding(Long portfolioId, Long holdingId) {
@@ -166,8 +192,9 @@ public class HoldingService {
     private HoldingResponse toResponse(Holding holding, SupplierReader.Progress progress) {
         Company company = holding.getCompanyId() == null ? null
                 : companies.findById(holding.getCompanyId()).orElse(null);
-        Report report = holding.getCompanyId() == null ? null
-                : reports.findFirstByCompanyIdOrderByFilingDateDesc(holding.getCompanyId()).orElse(null);
+        // Without the report's text: this list is asked for every moment while the portfolio is analysed.
+        ReportInfo report = holding.getCompanyId() == null ? null
+                : reports.findFirstInfoByCompanyIdOrderByFilingDateDesc(holding.getCompanyId()).orElse(null);
         return new HoldingResponse(
                 holding.getId(),
                 holding.getTicker(),

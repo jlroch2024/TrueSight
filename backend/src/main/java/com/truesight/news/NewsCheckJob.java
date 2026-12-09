@@ -1,7 +1,9 @@
 package com.truesight.news;
 
+import com.truesight.config.LongWork;
 import com.truesight.common.DatabaseLock;
 import com.truesight.relationship.GeminiClient;
+import com.truesight.relationship.ReadingLimit;
 import com.truesight.report.SecClient;
 import org.springframework.scheduling.annotation.Async;
 import org.springframework.stereotype.Component;
@@ -32,15 +34,21 @@ public class NewsCheckJob {
     /** The same for a company that is only a supplier's supplier. */
     static final int HEADLINES_FOR_OTHERS = 10;
 
+    static final String COULD_NOT_CHECK = "News could not be checked. Please try again later.";
+
+    private static final org.slf4j.Logger log = org.slf4j.LoggerFactory.getLogger(NewsCheckJob.class);
+
     private final NewsCheckService service;
     private final NewsClient news;
     private final SecClient sec;
     private final NewsCheckStepRunner steps;
     private final DatabaseLock lock;
     private final TransactionTemplate transaction;
+    private final LongWork longWork;
 
     public NewsCheckJob(NewsCheckService service, NewsClient news, SecClient sec, NewsCheckStepRunner steps,
-                        DatabaseLock lock, PlatformTransactionManager transactions) {
+                        DatabaseLock lock, PlatformTransactionManager transactions, LongWork longWork) {
+        this.longWork = longWork;
         this.service = service;
         this.news = news;
         this.sec = sec;
@@ -91,9 +99,26 @@ public class NewsCheckJob {
             // The AI is not answering, so the later rounds could not be judged either: the check stops here and fails.
             // What the earlier rounds fetched is kept, and the articles the AI did not judge stay unassessed, so the
             // next Check News judges them (and fetches the rounds it did not reach).
-            service.fail(portfolioId, NewsAssessor.AI_FAILED);
-        } catch (RuntimeException exception) {
-            service.fail(portfolioId, "News could not be checked. Please try again later.");
+            log.warn("The news check of portfolio {} stopped because the AI failed.", portfolioId, exception);
+            // Past today's AI limit, the check says so rather than that the AI failed.
+            failQuietly(portfolioId, exception instanceof ReadingLimit.ReachedException ? exception.getMessage()
+                    : NewsAssessor.AI_FAILED);
+        } catch (RuntimeException | Error exception) {
+            // Whatever stopped it, the portfolio must not stay on Checking: this server is alive, so recovery would
+            // leave it alone and Check News would be refused until the next restart.
+            log.error("The news check of portfolio {} failed.", portfolioId, exception);
+            failQuietly(portfolioId, COULD_NOT_CHECK);
+            if (exception instanceof Error error) throw error;
+        }
+    }
+
+    /** Marks the check Failed. Never throws: it runs while another error is handled. */
+    private void failQuietly(Long portfolioId, String reason) {
+        try {
+            service.fail(portfolioId, reason);
+        } catch (RuntimeException failure) {
+            log.error("The news check of portfolio {} could not be marked Failed; it stays Checking until this "
+                    + "server restarts.", portfolioId, failure);
         }
     }
 
@@ -115,7 +140,8 @@ public class NewsCheckJob {
         int attempted = 0;
         int succeeded = 0;
         for (NewsCheckService.NewsCompany company : companies) {
-            Boolean fetched = transaction.execute(status -> {
+            // A place is taken first: the transaction keeps a database connection while the news is fetched.
+            Boolean fetched = longWork.call(() -> transaction.execute(status -> {
                 // Across every server, one news check at a time looks a company up; the next finds it just checked.
                 lock.lock("news:" + company.id());
                 Instant now = Instant.now();
@@ -133,7 +159,7 @@ public class NewsCheckJob {
                     total.failed.add(searchName);
                     return false;
                 }
-            });
+            }));
             if (fetched == null) continue;
             attempted++;
             if (fetched) succeeded++;

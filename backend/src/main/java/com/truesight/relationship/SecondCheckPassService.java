@@ -1,5 +1,6 @@
 package com.truesight.relationship;
 
+import com.truesight.config.LongWork;
 import com.truesight.common.DatabaseLock;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.PlatformTransactionManager;
@@ -21,9 +22,12 @@ public class SecondCheckPassService {
     private final SecondCheckSaver saver;
     private final DatabaseLock lock;
     private final TransactionTemplate transaction;
+    private final LongWork longWork;
 
     public SecondCheckPassService(RelationshipRepository relationships, SecondCheck secondCheck,
-                                  SecondCheckSaver saver, DatabaseLock lock, PlatformTransactionManager transactions) {
+                                  SecondCheckSaver saver, DatabaseLock lock, PlatformTransactionManager transactions,
+                                  LongWork longWork) {
+        this.longWork = longWork;
         this.relationships = relationships;
         this.secondCheck = secondCheck;
         this.saver = saver;
@@ -41,9 +45,10 @@ public class SecondCheckPassService {
      * holdings of one company share a report, and whoever gets there second has nothing left to do.
      */
     public void checkOnce(Long reportId) {
-        transaction.executeWithoutResult(status -> {
+        // A place is taken first: the transaction keeps a database connection until the AI has answered.
+        longWork.run(() -> transaction.executeWithoutResult(status -> {
             if (lock.tryLock("second-check:" + reportId)) check(reportId);
-        });
+        }));
     }
 
     /** Checks one report's unchecked relationships. Asking Gemini holds no database connection. */

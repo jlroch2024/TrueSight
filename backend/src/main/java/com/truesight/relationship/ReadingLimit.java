@@ -98,7 +98,11 @@ public class ReadingLimit {
      */
     public static class ReachedException extends GeminiClient.GeminiException {
         public ReachedException() {
-            super(REACHED_MESSAGE, null);
+            this(REACHED_MESSAGE);
+        }
+
+        protected ReachedException(String message) {
+            super(message, null);
         }
     }
 }

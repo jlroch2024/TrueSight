@@ -35,6 +35,9 @@ public interface AiCallRepository extends JpaRepository<AiCall, Long>, JpaSpecif
      * How many calls for these purposes started at or after {@code since}, whatever their outcome and whoever made
      * them: a failed call may have cost money too. The daily limit on reading reports counts with this.
      */
+    /** Every call made since {@code since}, whatever its purpose: the daily limit on all AI calls counts with this. */
+    long countByStartedAtGreaterThanEqual(Instant since);
+
     long countByPurposeInAndStartedAtGreaterThanEqual(Collection<AiPurpose> purposes, Instant since);
 
     /**

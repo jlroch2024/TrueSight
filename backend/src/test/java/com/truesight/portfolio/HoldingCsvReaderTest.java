@@ -98,6 +98,21 @@ class HoldingCsvReaderTest {
     }
 
     @Test
+    void aTickerThatIsInTheFileTwiceIsRefusedAsAddHoldingRefusesIt() {
+        assertThatThrownBy(() -> read("ticker,weight\nAAPL,10\nMSFT,5\naapl,3\n"))
+                .hasMessage("Row 4: AAPL is already in the file.");
+    }
+
+    @Test
+    void aWeightOutsideZeroToOneHundredIsRefusedAsAddHoldingRefusesIt() {
+        assertThatThrownBy(() -> read("ticker,weight\nAAPL,1000000000000\n"))
+                .hasMessage("Row 2: the weight must be between 0 and 100.");
+        assertThatThrownBy(() -> read("ticker,weight\nAAPL,-1%\n"))
+                .hasMessage("Row 2: the weight must be between 0 and 100.");
+        assertThat(read("ticker,weight\nAAPL,0\nMSFT,100%\n")).hasSize(2);
+    }
+
+    @Test
     void aFileWithOnlyAHeaderIsRefused() {
         assertThatThrownBy(() -> read("ticker,weight\n")).hasMessage("The file has no holdings.");
     }

@@ -1,5 +1,6 @@
 package com.truesight.auth;
 
+import jakarta.servlet.http.HttpServletRequest;
 import com.truesight.common.ApiException;
 import com.truesight.user.CurrentUser;
 import com.truesight.user.UserRepository;
@@ -60,8 +61,9 @@ public class AuthController {
     @PostMapping("/signup")
     @ResponseStatus(HttpStatus.CREATED)
     @Operation(summary = "Create an account, and log in to it")
-    public AuthResponse signUp(@Valid @RequestBody SignUpRequest request) {
-        AuthService.LoggedIn loggedIn = auth.signUp(request.email(), request.password());
+    public AuthResponse signUp(@Valid @RequestBody SignUpRequest request, HttpServletRequest http) {
+        // The caller's address: behind Cloud Run, the one it forwards (server.forward-headers-strategy).
+        AuthService.LoggedIn loggedIn = auth.signUp(request.email(), request.password(), http.getRemoteAddr());
         return new AuthResponse(loggedIn.token(), loggedIn.email(), loggedIn.role());
     }
 

@@ -1,14 +1,25 @@
 package com.truesight.company;
 
+import com.truesight.news.NewsArticle;
+import com.truesight.news.NewsArticleRepository;
+import com.truesight.relationship.NameSearch;
+import com.truesight.relationship.NameSearchRepository;
+import com.truesight.relationship.PastRelationship;
+import com.truesight.relationship.PastRelationshipRepository;
 import com.truesight.relationship.Relationship;
 import com.truesight.relationship.RelationshipRepository;
 import com.truesight.relationship.RelationshipType;
+import com.truesight.report.Concentration;
+import com.truesight.report.ConcentrationKind;
+import com.truesight.report.ConcentrationMeasure;
+import com.truesight.report.ConcentrationRepository;
 import com.truesight.report.Report;
 import com.truesight.report.ReportRepository;
 import com.truesight.support.IntegrationTest;
 import org.junit.jupiter.api.Test;
 import org.springframework.beans.factory.annotation.Autowired;
 
+import java.math.BigDecimal;
 import java.time.Instant;
 import java.time.LocalDate;
 import java.util.List;
@@ -31,6 +42,10 @@ class CommonNameSaverIT {
     @Autowired CompanyNameRepository nameRows;
     @Autowired ReportRepository reports;
     @Autowired RelationshipRepository relationships;
+    @Autowired PastRelationshipRepository pastRelationships;
+    @Autowired ConcentrationRepository concentrations;
+    @Autowired NameSearchRepository nameSearches;
+    @Autowired NewsArticleRepository articles;
 
     private static String word() {
         return "Zq" + UUID.randomUUID().toString().replace("-", "").substring(0, 10);
@@ -170,6 +185,63 @@ class CommonNameSaverIT {
 
         assertThat(companies.findById(written.getId())).isEmpty();
         assertThat(companies.findById(known.getId())).isPresent();
+    }
+
+    @Test
+    void joiningMovesTheDuplicatesTimelineFiguresNameSearchAndNewsInsteadOfDeletingThem() {
+        String name = word();
+        Company known = company(name);
+        Company written = company(name + " Operating Company LLC X");
+        Company customer = company(word() + " Customer");
+        Report knownReport = reportOf(known);
+        Report writtenReport = reportOf(written);
+        var past = pastRelationships.save(new PastRelationship(writtenReport.getId(),
+                written.getId(), customer.getId(), RelationshipType.CUSTOMER, "parts", "Set by the test."));
+        var figure = concentrations.save(new Concentration(knownReport.getId(), known.getId(),
+                written.getId(), name, ConcentrationKind.SUPPLIER,
+                ConcentrationMeasure.PURCHASES, new BigDecimal("0.25"), null,
+                LocalDate.parse("2025-12-31")));
+        nameSearches.save(new NameSearch(written.getId(), Instant.now(), 3));
+        var ownArticle = articles.save(new NewsArticle(written.getId(),
+                "https://example.com/" + UUID.randomUUID(), "Set by the test: own news", "Test", Instant.now()));
+        String sharedUrl = "https://example.com/" + UUID.randomUUID();
+        var keptCopy = articles.save(new NewsArticle(known.getId(), sharedUrl,
+                "Set by the test: shared news", "Test", Instant.now()));
+        articles.save(new NewsArticle(written.getId(), sharedUrl, "Set by the test: shared news",
+                "Test", Instant.now()));
+
+        saver.apply(written.getId(), name, "");
+
+        assertThat(companies.findById(written.getId())).isEmpty();
+        assertThat(pastRelationships.findById(past.getId())).get()
+                .extracting(PastRelationship::getCompanyId).isEqualTo(known.getId());
+        // The figure named the duplicate as its counterparty, and the kept company's own report: now a company naming
+        // itself, which means nothing, so it goes.
+        assertThat(concentrations.findById(figure.getId())).isEmpty();
+        assertThat(nameSearches.findById(known.getId())).isPresent();
+        assertThat(articles.findById(ownArticle.getId())).get()
+                .extracting(NewsArticle::getCompanyId).isEqualTo(known.getId());
+        assertThat(articles.findByCompanyIdOrderByPublishedAtDesc(known.getId()))
+                .extracting(NewsArticle::getUrl).containsOnlyOnce(sharedUrl);
+        assertThat(articles.findById(keptCopy.getId())).isPresent();
+    }
+
+    @Test
+    void joiningMovesAFigureNamingTheDuplicateFromAnotherCompanysReport() {
+        String name = word();
+        Company known = company(name);
+        Company written = company(name + " Operating Company LLC X");
+        Company buyer = company(word() + " Buyer");
+        Report buyerReport = reportOf(buyer);
+        var figure = concentrations.save(new Concentration(buyerReport.getId(), buyer.getId(),
+                written.getId(), name, ConcentrationKind.SUPPLIER,
+                ConcentrationMeasure.PURCHASES, new BigDecimal("0.25"), null,
+                LocalDate.parse("2025-12-31")));
+
+        saver.apply(written.getId(), name, "");
+
+        assertThat(concentrations.findById(figure.getId())).get()
+                .extracting(Concentration::getCounterpartyId).isEqualTo(known.getId());
     }
 
     @Test

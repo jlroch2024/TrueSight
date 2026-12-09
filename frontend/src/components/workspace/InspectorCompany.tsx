@@ -384,7 +384,13 @@ function HoldingActions({
                 <Pencil size={15} />
                 Edit Weight
               </button>
-              <button type="button" className="btn small danger" onClick={() => onRemove(holding)}>
+              <button
+                type="button"
+                className="btn small danger"
+                disabled={holding.status === 'ANALYSING'}
+                title={holding.status === 'ANALYSING' ? 'Wait for the analysis to finish before removing it.' : undefined}
+                onClick={() => onRemove(holding)}
+              >
                 <Trash2 size={15} />
                 Remove
               </button>

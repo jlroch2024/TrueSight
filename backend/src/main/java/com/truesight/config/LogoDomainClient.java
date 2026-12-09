@@ -57,8 +57,10 @@ public class LogoDomainClient {
     }
 
     /**
-     * The website domain of the company with this name, or empty when there is no secret key, no brand of that name,
-     * or Logo.dev cannot be reached. A missing logo is never worth an error: the graph shows a letter instead.
+     * The website domain of the company with this name, or empty when there is no secret key or no brand of that name.
+     * A missing logo is never worth an error to the user: the graph shows a letter instead.
+     *
+     * @throws Unreachable when Logo.dev could not be asked, so the caller does not remember it as "no logo"
      *
      * <p>Logo.dev's search is loose, so its first answer is not trusted. The name is searched without its legal endings
      * and unit words, and a brand is taken only when its name is the company's name ("Amkor Technology" for "Amkor
@@ -87,7 +89,14 @@ public class LogoDomainClient {
         } catch (RestClientException e) {
             // The key is never logged: only which company could not be looked up, and why.
             log.warn("Logo.dev could not find a domain for {}: {}", query, e.getClass().getSimpleName());
-            return List.of();
+            throw new Unreachable();
+        }
+    }
+
+    /** Logo.dev could not be asked: no answer, as opposed to the answer "no brand of that name". */
+    public static class Unreachable extends RuntimeException {
+        public Unreachable() {
+            super("Logo.dev could not be reached.");
         }
     }
 

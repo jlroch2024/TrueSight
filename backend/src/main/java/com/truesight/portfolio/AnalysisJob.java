@@ -1,5 +1,6 @@
 package com.truesight.portfolio;
 
+import com.truesight.config.LongWork;
 import com.truesight.relationship.HighlightJob;
 import com.truesight.relationship.NameSearchJob;
 import com.truesight.relationship.SecondCheckPassService;
@@ -31,11 +32,13 @@ public class AnalysisJob {
     private final SupplierReader suppliers;
     private final FigureService figures;
     private final NameSearchJob nameSearches;
+    private final LongWork longWork;
 
     public AnalysisJob(AnalysisService analysis, SecondCheckPassService secondChecks,
                        @Qualifier("analysisExecutor") Executor analysisExecutor,
                        HighlightJob highlights, SupplierReader suppliers, FigureService figures,
-                       NameSearchJob nameSearches) {
+                       NameSearchJob nameSearches, LongWork longWork) {
+        this.longWork = longWork;
         this.analysis = analysis;
         this.secondChecks = secondChecks;
         this.analysisExecutor = analysisExecutor;
@@ -69,7 +72,17 @@ public class AnalysisJob {
 
     private void analyze(Long holdingId) {
         // One company is never analysed twice at once: analyze takes the company's DatabaseLock.
-        analysis.analyze(holdingId);
+        try {
+            // A place is taken first: reading a report keeps a database connection until the SEC and the AI answer.
+            longWork.run(() -> analysis.analyze(holdingId));
+        } catch (RuntimeException | Error failure) {
+            // analyze records its own failures. One that reaches here undid its transaction, so the holding is still
+            // Analysing and nothing else would ever change that: this server is alive, so recovery leaves it alone.
+            log.error("Analysing holding {} stopped on an error it could not record.", holdingId, failure);
+            failQuietly(holdingId);
+            if (failure instanceof Error error) throw error;
+            return;
+        }
         // Started here, once the holding's relationships are saved, so the job can see them.
         highlights.run();
         // The holding is Done already: its suppliers are read afterwards, behind the work queued before them.
@@ -105,15 +118,30 @@ public class AnalysisJob {
         }
     }
 
+    /** Marks the holding Failed if it is still Analysing. Never throws: it runs while another error is handled. */
+    private void failQuietly(Long holdingId) {
+        try {
+            analysis.failIfStillAnalysing(holdingId);
+        } catch (RuntimeException failure) {
+            log.error("Holding {} could not be marked Failed; it stays Analysing until this server restarts.",
+                    holdingId, failure);
+        }
+    }
+
     /** Reads the suppliers one by one. One that fails is recorded as Failed and the rest are still read. */
     private void readSuppliers(List<Long> companyIds) {
         for (Long companyId : companyIds) {
             try {
-                suppliers.read(companyId);
+                longWork.run(() -> suppliers.read(companyId));
                 figures.readLatestOf(companyId);
-            } catch (RuntimeException exception) {
+            } catch (RuntimeException | Error exception) {
                 log.warn("Reading supplier {}'s annual report failed.", companyId, exception);
-                suppliers.fail(companyId);
+                try {
+                    suppliers.fail(companyId);
+                } catch (RuntimeException failure) {
+                    log.error("Supplier {} could not be marked Failed.", companyId, failure);
+                }
+                if (exception instanceof Error error) throw error;
             }
         }
         highlights.run();

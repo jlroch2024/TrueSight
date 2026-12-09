@@ -14,6 +14,6 @@ public final class TestGemini {
     }
 
     public static GeminiClient client(RestClient.Builder builder, AiCallLog log) {
-        return new GeminiClient(builder, "test-key", "gemini-test-model", log);
+        return new GeminiClient(builder, "test-key", "gemini-test-model", log, org.mockito.Mockito.mock(AiDailyLimit.class));
     }
 }

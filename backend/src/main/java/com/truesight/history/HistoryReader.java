@@ -1,5 +1,6 @@
 package com.truesight.history;
 
+import com.truesight.config.LongWork;
 import com.truesight.common.DatabaseLock;
 import com.truesight.company.Company;
 import com.truesight.company.CompanyRepository;
@@ -49,10 +50,12 @@ public class HistoryReader {
     private final HistoryProgress progress;
     private final DatabaseLock lock;
     private final TransactionTemplate transaction;
+    private final LongWork longWork;
 
     HistoryReader(HoldingRepository holdings, CompanyRepository companies, ReportRepository reports, SecClient sec,
                   RelationshipFinder finder, HistoryReads reads, HistoryProgress progress, DatabaseLock lock,
-                  PlatformTransactionManager transactions) {
+                  PlatformTransactionManager transactions, LongWork longWork) {
+        this.longWork = longWork;
         this.holdings = holdings;
         this.companies = companies;
         this.reports = reports;
@@ -131,10 +134,11 @@ public class HistoryReader {
         for (Report report : toRead) {
             if (reads.isRead(report.getId())) continue;
             // findPast asks again whether the report has been read, once it holds the lock.
-            transaction.executeWithoutResult(status -> {
+            // A place is taken first: the transaction keeps a database connection until the AI has answered.
+            longWork.run(() -> transaction.executeWithoutResult(status -> {
                 lock.lock("past-report:" + report.getId());
                 finder.findPast(report, company);
-            });
+            }));
             progress.advance(portfolioId);
         }
     }

@@ -8,3 +8,7 @@ truesight:
     # then never reach it.
     daily-report-limit: 100000
     daily-name-search-limit: 100000
+    daily-call-limit: 100000
+  auth:
+    # Many tests sign up from the same address; AuthRateLimitTest checks the limit itself.
+    sign-ups-per-hour: 100000

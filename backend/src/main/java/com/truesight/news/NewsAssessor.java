@@ -1,5 +1,6 @@
 package com.truesight.news;
 
+import com.truesight.config.LongWork;
 import com.truesight.ai.AiAnswer;
 import com.truesight.ai.AiCallLog;
 import com.truesight.ai.AiPurpose;
@@ -12,6 +13,7 @@ import org.springframework.stereotype.Component;
 import org.springframework.transaction.PlatformTransactionManager;
 import org.springframework.transaction.support.TransactionTemplate;
 
+import java.time.Instant;
 import java.util.ArrayList;
 import java.util.Comparator;
 import java.util.List;
@@ -105,11 +107,13 @@ public class NewsAssessor implements NewsCheckStep {
 
     private final DatabaseLock lock;
     private final TransactionTemplate transaction;
+    private final LongWork longWork;
 
     public NewsAssessor(NewsCheckService newsCheck, NewsArticleRepository articles,
                         NewsAssessmentRepository assessments, GeminiClient gemini, AiCallLog calls,
                         @Qualifier("newsBatchExecutor") Executor batchExecutor,
-                        DatabaseLock lock, PlatformTransactionManager transactions) {
+                        DatabaseLock lock, PlatformTransactionManager transactions, LongWork longWork) {
+        this.longWork = longWork;
         this.newsCheck = newsCheck;
         this.articles = articles;
         this.assessments = assessments;
@@ -128,7 +132,7 @@ public class NewsAssessor implements NewsCheckStep {
         if (names.isEmpty()) return;
 
         // In order of id, so that two batches taking their articles' locks never wait on each other in a circle.
-        List<NewsArticle> waiting = articles.findUnassessedByCompanyIdIn(names.keySet()).stream()
+        List<NewsArticle> waiting = articles.findUnassessedByCompanyIdIn(names.keySet(), NewsAge.judgedSince(Instant.now())).stream()
                 .sorted(Comparator.comparing(NewsArticle::getId))
                 .toList();
         List<CompletableFuture<Void>> tasks = new ArrayList<>();
@@ -151,13 +155,14 @@ public class NewsAssessor implements NewsCheckStep {
      * is that check's to judge, so two checks never hold each other up. What is already judged is left out.
      */
     private void judge(List<NewsArticle> batch, Map<Long, String> names) {
-        transaction.executeWithoutResult(status -> {
+        // A place is taken first: the transaction keeps a database connection until the AI has answered.
+        longWork.run(() -> transaction.executeWithoutResult(status -> {
             List<NewsArticle> unjudged = batch.stream()
                     .filter(article -> lock.tryLock("article:" + article.getId()))
                     .filter(article -> !assessments.existsByArticleId(article.getId()))
                     .toList();
             if (!unjudged.isEmpty()) save(unjudged, ask(prompt(unjudged, names), unjudged.size()));
-        });
+        }));
     }
 
     /** The prompt for one batch: each headline numbered from 1, after the name of the company it was found for. */

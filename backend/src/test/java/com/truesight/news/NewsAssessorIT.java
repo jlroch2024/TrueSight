@@ -26,6 +26,8 @@ import org.springframework.test.web.servlet.MockMvc;
 import tools.jackson.databind.JsonNode;
 import tools.jackson.databind.json.JsonMapper;
 
+import java.time.Instant;
+import java.time.Duration;
 import java.math.BigDecimal;
 import java.util.ArrayList;
 import java.util.List;
@@ -101,6 +103,21 @@ class NewsAssessorIT {
 
         assertThat(assessmentsOf(saved)).hasSize(20)
                 .extracting(NewsAssessment::getArticleId).doesNotHaveDuplicates();
+        verify(gemini, times(1)).generate(any(AiRequest.class), any());
+    }
+
+    @Test
+    void aHeadlineOlderThanAWeekIsNeverSentToTheAi() throws Exception {
+        List<NewsArticle> saved = saveSampleArticles(20);
+        NewsItem item = new GoogleNewsParser().parse(Examples.googleNewsTsmc()).get(20);
+        NewsArticle old = articles.save(new NewsArticle(tsmc.getId(), item.url(), item.title(), item.source(),
+                Instant.now().minus(Duration.ofDays(8))));
+        Portfolio portfolio = analysedPortfolio("assess-old@example.com");
+
+        checkNews(portfolio, "assess-old@example.com", NewsStatus.IDLE);
+
+        assertThat(assessmentsOf(saved)).hasSize(20);
+        assertThat(assessmentsOf(List.of(old))).isEmpty();
         verify(gemini, times(1)).generate(any(AiRequest.class), any());
     }
 
@@ -361,11 +378,22 @@ class NewsAssessorIT {
         verify(gemini, times(2)).generate(any(AiRequest.class), any());
     }
 
+    /**
+     * A sample article's publication time moved so the sample's newest article was published an hour ago, keeping the
+     * gaps between them: only the last week's news is judged, and the sample's own dates grow older every day. The
+     * sample spans under seven days, so all of it stays inside that week.
+     */
+    private static Instant recent(Instant publishedAt) {
+        Instant newest = new GoogleNewsParser().parse(Examples.googleNewsTsmc()).stream()
+                .map(NewsItem::publishedAt).max(Instant::compareTo).orElseThrow();
+        return publishedAt.plus(Duration.between(newest, Instant.now().minus(Duration.ofHours(1))));
+    }
+
     private List<NewsArticle> saveArticles(Company company, List<NewsItem> items) {
         articles.deleteByCompanyId(company.getId());
         return items.stream()
                 .map(item -> articles.save(new NewsArticle(company.getId(), item.url(), item.title(), item.source(),
-                        item.publishedAt())))
+                        recent(item.publishedAt()))))
                 .toList();
     }
 
@@ -400,7 +428,7 @@ class NewsAssessorIT {
         assertThat(sample).hasSizeGreaterThanOrEqualTo(count);
         return sample.subList(0, count).stream()
                 .map(item -> articles.save(new NewsArticle(tsmc.getId(), item.url(), item.title(), item.source(),
-                        item.publishedAt())))
+                        recent(item.publishedAt()))))
                 .toList();
     }
 
