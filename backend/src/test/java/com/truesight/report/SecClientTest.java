@@ -368,6 +368,9 @@ class SecClientTest {
                 "10-K", "10-K", java.time.LocalDate.parse("2026-02-27"),
                 "https://www.sec.gov/Archives/edgar/data/1173489/000143774926006091/ceva20251231_10k.htm"));
         assertThat(ceva.isTheReport()).isTrue();
+        // An amendment is found under 10-K too, but is not the annual report. (This hit is made up for the test.)
+        assertThat(new SecClient.SecSearchHit("0001437749-26-009999", "0001173489", "CEVA INC", "CEVA", "10-K/A",
+                "10-K/A", ceva.filingDate(), ceva.url()).isTheReport()).isFalse();
         // Two tickers: the first is kept. No ticker at all: none.
         assertThat(hits.stream().filter(hit -> hit.cik().equals("0002007825")).findFirst().orElseThrow().ticker())
                 .isEqualTo("INFQ");

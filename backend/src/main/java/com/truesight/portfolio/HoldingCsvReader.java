@@ -10,8 +10,10 @@ import java.io.InputStreamReader;
 import java.math.BigDecimal;
 import java.nio.charset.StandardCharsets;
 import java.util.ArrayList;
+import java.util.HashSet;
 import java.util.List;
 import java.util.Locale;
+import java.util.Set;
 
 /**
  * Turns an uploaded CSV into holdings: a ticker, and a weight when the file has one.
@@ -26,6 +28,9 @@ public class HoldingCsvReader {
 
     /** The most holdings a portfolio may have: a CSV of more is refused, and so is adding a holding past it. */
     public static final int MAX_HOLDINGS = 100;
+
+    /** The largest weight, a percentage. */
+    private static final BigDecimal MAX_WEIGHT = new BigDecimal("100");
 
     /** What a user is told when a portfolio would hold more than {@link #MAX_HOLDINGS} companies. */
     public static final String TOO_MANY_HOLDINGS = "A portfolio can hold at most " + MAX_HOLDINGS + " companies.";
@@ -53,6 +58,7 @@ public class HoldingCsvReader {
         int weightColumn = findColumn(header, "weight");
 
         List<Row> rows = new ArrayList<>();
+        Set<String> seen = new HashSet<>();
         for (int i = 1; i < lines.size(); i++) {
             List<String> cells = lines.get(i);
             String ticker = cell(cells, tickerColumn).toUpperCase(Locale.ROOT);
@@ -62,7 +68,14 @@ public class HoldingCsvReader {
             if (ticker.length() > 20) {
                 throw ApiException.badRequest("Row " + (i + 1) + ": \"" + ticker + "\" is too long to be a ticker.");
             }
+            // The same rules as Add Holding: each ticker once, and a weight from 0 to 100.
+            if (!seen.add(ticker)) {
+                throw ApiException.badRequest("Row " + (i + 1) + ": " + ticker + " is already in the file.");
+            }
             BigDecimal weight = weightColumn < 0 ? null : weight(cell(cells, weightColumn), i + 1);
+            if (weight != null && (weight.signum() < 0 || weight.compareTo(MAX_WEIGHT) > 0)) {
+                throw ApiException.badRequest("Row " + (i + 1) + ": the weight must be between 0 and 100.");
+            }
             rows.add(new Row(ticker, weight));
         }
         if (rows.isEmpty()) {

@@ -3,6 +3,7 @@ package com.truesight.news;
 import com.truesight.config.LongWork;
 import com.truesight.common.DatabaseLock;
 import com.truesight.relationship.GeminiClient;
+import com.truesight.relationship.ReadingLimit;
 import com.truesight.report.SecClient;
 import org.springframework.scheduling.annotation.Async;
 import org.springframework.stereotype.Component;
@@ -99,7 +100,9 @@ public class NewsCheckJob {
             // What the earlier rounds fetched is kept, and the articles the AI did not judge stay unassessed, so the
             // next Check News judges them (and fetches the rounds it did not reach).
             log.warn("The news check of portfolio {} stopped because the AI failed.", portfolioId, exception);
-            failQuietly(portfolioId, NewsAssessor.AI_FAILED);
+            // Past today's AI limit, the check says so rather than that the AI failed.
+            failQuietly(portfolioId, exception instanceof ReadingLimit.ReachedException ? exception.getMessage()
+                    : NewsAssessor.AI_FAILED);
         } catch (RuntimeException | Error exception) {
             // Whatever stopped it, the portfolio must not stay on Checking: this server is alive, so recovery would
             // leave it alone and Check News would be refused until the next restart.

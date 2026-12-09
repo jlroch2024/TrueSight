@@ -17,6 +17,7 @@ import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.http.MediaType;
+import org.springframework.mock.web.MockMultipartFile;
 import org.springframework.test.context.bean.override.mockito.MockitoBean;
 import org.springframework.test.web.servlet.MockMvc;
 import org.springframework.test.web.servlet.ResultActions;
@@ -37,6 +38,7 @@ import static org.mockito.Mockito.timeout;
 import static org.mockito.Mockito.verify;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.delete;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.get;
+import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.multipart;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.post;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.put;
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.jsonPath;
@@ -156,6 +158,58 @@ class HoldingEditIT {
         assertThat(alertHoldings.findByAlertId(reachesBoth.getId()))
                 .extracting(AlertHolding::getHoldingId).containsExactly(kept.getId());
         assertThat(alertHoldings.findByAlertId(reachesOnlyTheRemoved.getId())).isEmpty();
+    }
+
+    @Test
+    void reUploadingKeepsTheTickersStillHeldWithTheirAnalysisAndRemovesAlertsLeftWithNoHoldings() throws Exception {
+        Company company = companyDirectory.findOrCreate("Re-upload Test " + UUID.randomUUID(), null, null, List.of());
+        Holding dropped = held("AAA", "10");
+        Holding kept = held("BBB", "20");
+        kept.setStatus(HoldingStatus.DONE);
+        holdings.save(kept);
+        Alert reachesTheKept = alert(company, "20");
+        Alert reachesOnlyTheDropped = alert(company, "10");
+        alertHoldings.save(new AlertHolding(reachesTheKept.getId(), kept.getId(), null));
+        alertHoldings.save(new AlertHolding(reachesOnlyTheDropped.getId(), dropped.getId(), null));
+
+        upload("ticker,weight\nbbb,35\nCCC,5\n").andExpect(status().isOk());
+
+        list(portfolioId)
+                .andExpect(jsonPath("$", hasSize(2)))
+                .andExpect(jsonPath("$[0].id").value(kept.getId()))
+                .andExpect(jsonPath("$[0].status").value("DONE"))
+                .andExpect(jsonPath("$[0].weight").value(35.0))
+                .andExpect(jsonPath("$[1].ticker").value("CCC"))
+                .andExpect(jsonPath("$[1].status").value("WAITING"));
+        assertThat(alerts.findByPortfolioId(portfolioId)).extracting(Alert::getId)
+                .containsExactly(reachesTheKept.getId());
+    }
+
+    @Test
+    void uploadingWhileThePortfolioIsAnalysedIsRefusedWith409AndTheHoldingsStay() throws Exception {
+        Holding analysing = held("AAA", "10");
+        analysing.setStatus(HoldingStatus.ANALYSING);
+        holdings.save(analysing);
+
+        upload("ticker\nZZZ\n")
+                .andExpect(status().isConflict())
+                .andExpect(jsonPath("$.message").value("Wait for the analysis to finish before uploading new holdings."));
+
+        list(portfolioId).andExpect(jsonPath("$", hasSize(1))).andExpect(jsonPath("$[0].ticker").value("AAA"));
+    }
+
+    @Test
+    void removingAHoldingThatIsBeingAnalysedIsRefusedWith409() throws Exception {
+        Holding analysing = held("AAA", "10");
+        analysing.setStatus(HoldingStatus.ANALYSING);
+        holdings.save(analysing);
+
+        mockMvc.perform(delete("/api/portfolios/{id}/holdings/{holdingId}", portfolioId, analysing.getId())
+                        .header("Authorization", me))
+                .andExpect(status().isConflict())
+                .andExpect(jsonPath("$.message").value("Wait for AAA's analysis to finish before removing it."));
+
+        assertThat(holdings.findById(analysing.getId())).isPresent();
     }
 
     @Test
@@ -308,6 +362,12 @@ class HoldingEditIT {
         NewsArticle article = articles.save(new NewsArticle(company.getId(), "https://example.com/" + UUID.randomUUID(),
                 "Set by the test: an article", "Test", Instant.now().truncatedTo(ChronoUnit.MICROS)));
         return alerts.save(new Alert(portfolioId, article.getId(), new BigDecimal(exposure)));
+    }
+
+    private ResultActions upload(String csv) throws Exception {
+        return mockMvc.perform(multipart("/api/portfolios/{id}/holdings/upload", portfolioId)
+                .file(new MockMultipartFile("file", "holdings.csv", "text/csv", csv.getBytes()))
+                .header("Authorization", me));
     }
 
     private ResultActions list(long portfolio) throws Exception {

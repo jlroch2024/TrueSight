@@ -52,15 +52,28 @@ class GeminiClientTest {
     private final RestClient.Builder builder = RestClient.builder();
     private final MockRestServiceServer server = MockRestServiceServer.bindTo(builder).build();
     private final AiCallLog calls = mock(AiCallLog.class);
+    private final AiDailyLimit dailyLimit = mock(AiDailyLimit.class);
 
     private GeminiClient client(String key) {
-        return new GeminiClient(builder, key, "gemini-test-model", calls);
+        return new GeminiClient(builder, key, "gemini-test-model", calls, dailyLimit);
     }
 
     /** A request whose prompt quotes a report, as finding relationships does. */
     private static AiRequest reportRequest() {
         return new AiRequest(AiPurpose.FIND_RELATIONSHIPS, "Find suppliers in: " + REPORT_TEXT, 12L,
                 "Find suppliers in: " + AiRequest.reportMarker(12L, REPORT_TEXT));
+    }
+
+    @Test
+    void pastTodaysAiLimitNothingIsSentOrRecordedAndTheUserIsToldWhy() {
+        org.mockito.Mockito.doThrow(new AiDailyLimit.ReachedException()).when(dailyLimit).requireRoom();
+
+        org.assertj.core.api.Assertions.assertThatThrownBy(() -> client("test-key").generate(reportRequest()))
+                .isInstanceOf(ReadingLimit.ReachedException.class)
+                .hasMessage("TrueSight has used as much AI as it can today. Please try again tomorrow.");
+
+        server.verify(); // no request was expected, and none was sent
+        org.mockito.Mockito.verifyNoInteractions(calls);
     }
 
     @Test

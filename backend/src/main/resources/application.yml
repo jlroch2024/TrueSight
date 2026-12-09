@@ -68,6 +68,12 @@ truesight:
     # The most filings' passages a name search sends to Gemini in a day, across the whole app. Past it the search stops
     # and a later Analyse carries on. Kept apart from the reports: each call costs about a twentieth of a report's.
     daily-name-search-limit: ${AI_DAILY_NAME_SEARCH_LIMIT:500}
+    # The most calls to Gemini of every kind together in a day (see AiDailyLimit), including Ask, news judging and second
+    # checks, which have no limit of their own. Past it nothing more is sent until midnight UTC.
+    daily-call-limit: ${AI_DAILY_CALL_LIMIT:1500}
+  auth:
+    # The most accounts one address may make in an hour (see AuthRateLimit).
+    sign-ups-per-hour: ${SIGN_UPS_PER_HOUR:20}
   # The emails that are Analysts, comma-separated, any capitalisation (see AnalystEmails). Not a secret.
   analyst-emails: ${ANALYST_EMAILS:}
   sec:

@@ -5,6 +5,7 @@ import org.slf4j.LoggerFactory;
 import org.springframework.beans.factory.annotation.Value;
 import org.springframework.context.annotation.Bean;
 import org.springframework.context.annotation.Configuration;
+import org.springframework.core.env.Environment;
 import org.springframework.http.HttpStatus;
 import org.springframework.http.MediaType;
 import org.springframework.security.config.Customizer;
@@ -79,12 +80,21 @@ public class SecurityConfig {
 
     /**
      * The secret tokens are signed with, from {@code JWT_SECRET}. On a laptop with no secret set, a random one is made
-     * at start-up, so nothing needs setting up; logins then last only until the backend restarts.
+     * at start-up, so nothing needs setting up; logins then last only until the backend restarts. The live site
+     * ({@code prod} profile) refuses to start without one: a random secret there would log everyone out at every
+     * restart and deploy.
      */
     @Bean
-    SecretKey tokenSigningKey(@Value("${truesight.jwt-secret:}") String secret) {
+    SecretKey tokenSigningKey(@Value("${truesight.jwt-secret:}") String secret, Environment environment) {
+        return tokenSigningKey(secret, environment.matchesProfiles("prod"));
+    }
+
+    static SecretKey tokenSigningKey(String secret, boolean live) {
         byte[] bytes;
         if (secret == null || secret.isBlank()) {
+            if (live) {
+                throw new IllegalStateException("JWT_SECRET must be set on the live site.");
+            }
             bytes = new byte[MIN_SECRET_LENGTH];
             new SecureRandom().nextBytes(bytes);
             log.warn("JWT_SECRET is not set: using a random one. Logins end when the backend restarts.");

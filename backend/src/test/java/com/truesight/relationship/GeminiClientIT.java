@@ -67,7 +67,7 @@ class GeminiClientIT {
     void anAnswerAboutAReportStillBeingSavedIsRecordedAndNamesTheReport() {
         server.expect(anything())
                 .andRespond(withSuccess(Examples.geminiNvidia(), MediaType.APPLICATION_JSON));
-        GeminiClient client = new GeminiClient(builder, "test-key", "gemini-test-model", log);
+        GeminiClient client = new GeminiClient(builder, "test-key", "gemini-test-model", log, org.mockito.Mockito.mock(AiDailyLimit.class));
 
         Long[] ids = transaction.execute(status -> {
             Report report = unsavedReport();
@@ -85,7 +85,7 @@ class GeminiClientIT {
     void aFailedCallAboutAReportStillBeingSavedIsRecordedAndTheCallersWorkCarriesOn() {
         server.expect(anything())
                 .andRespond(withStatus(HttpStatus.SERVICE_UNAVAILABLE));
-        GeminiClient client = new GeminiClient(builder, "test-key", "gemini-test-model", log);
+        GeminiClient client = new GeminiClient(builder, "test-key", "gemini-test-model", log, org.mockito.Mockito.mock(AiDailyLimit.class));
         long before = calls.count();
 
         Long reportId = transaction.execute(status -> {
