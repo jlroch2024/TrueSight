@@ -126,8 +126,10 @@ public class ReportReader {
         if (saved != null) return saved;
         // A new report is sent to the AI once it is stored: past the day's limit, do not download it.
         relationshipFinder.requireRoomToRead();
-        String text = ReportTextExtractor.extract(sec.download(filing.url()));
-        return reports.save(new Report(company.getId(), filing.form(), filing.accessionNumber(),
-                filing.filingDate(), filing.url(), text));
+        // A 40-F is read from its annual information form, as when its first report is read.
+        SecClient.SecFiling document = filing.isFortyF() ? sec.withReportDocument(filing) : filing;
+        String text = ReportTextExtractor.extract(sec.download(document.url()));
+        return reports.save(new Report(company.getId(), document.form(), document.accessionNumber(),
+                document.filingDate(), document.url(), text));
     }
 }

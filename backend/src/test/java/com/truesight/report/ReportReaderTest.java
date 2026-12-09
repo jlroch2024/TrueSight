@@ -84,6 +84,26 @@ class ReportReaderTest {
     }
 
     @Test
+    void aNewer40FIsReadFromItsAnnualInformationForm() {
+        stored(LocalDate.now().minusMonths(14));
+        LocalDate newerDate = LocalDate.now().minusMonths(2);
+        SecClient.SecFiling cover = new SecClient.SecFiling("40-F", "newer-2", newerDate, "https://www.sec.gov/f40");
+        when(sec.latestAnnualFiling(CIK)).thenReturn(cover);
+        when(sec.withReportDocument(cover)).thenReturn(
+                new SecClient.SecFiling("40-F", "newer-2", newerDate, "https://www.sec.gov/ex99-1"));
+        when(reports.findByAccessionNumber("newer-2")).thenReturn(Optional.empty());
+        when(sec.download("https://www.sec.gov/ex99-1")).thenReturn("<p>Annual information form.</p>");
+        when(reports.save(any(Report.class))).thenAnswer(call -> call.getArgument(0));
+
+        assertThat(reader.read(company)).isTrue();
+
+        verify(sec, never()).download("https://www.sec.gov/f40");
+        verify(replaced).retire(11L);
+        verify(finder).findIn(org.mockito.ArgumentMatchers.argThat(r -> "https://www.sec.gov/ex99-1".equals(r.getUrl())),
+                eq(company), anyBoolean());
+    }
+
+    @Test
     void anOldReportStaysWhenTheSecHasNothingNewer() {
         Report report = stored(LocalDate.now().minusMonths(14));
         when(sec.latestAnnualFiling(CIK)).thenReturn(
