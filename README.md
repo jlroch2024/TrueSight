@@ -5,8 +5,6 @@
 <p align="center">
   <a href="https://jlroch2024.github.io/TrueSight/"><img src="docs/readme/button-live-site.svg" height="44" alt="Open Live Site"></a>
   &nbsp;
-  <a href="https://truesight-1088051639519.asia-southeast1.run.app/swagger-ui.html"><img src="docs/readme/button-api-docs.svg" height="44" alt="API Docs"></a>
-  &nbsp;
   <a href="https://jlroch2024.github.io/TrueSight/sprint-tracker/"><img src="docs/readme/button-sprint-tracker.svg" height="44" alt="Sprint Tracker"></a>
 </p>
 
