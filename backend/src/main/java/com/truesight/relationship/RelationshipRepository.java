@@ -79,12 +79,17 @@ public interface RelationshipRepository extends JpaRepository<Relationship, Long
     /**
      * For every relationship, how many distinct portfolios hold either of its two companies: rows of
      * {@code [relationshipId, portfolios]}. One query for the whole list. A relationship nobody holds has no row.
+     * Each side is its own join on equal company ids, so the database matches them by lookup instead of comparing
+     * every relationship with every holding.
      */
-    @Query("""
-            SELECT r.id, COUNT(DISTINCT h.portfolioId)
-            FROM Relationship r, Holding h
-            WHERE h.companyId = r.companyId OR h.companyId = r.counterpartyId
-            GROUP BY r.id
+    @Query(nativeQuery = true, value = """
+            SELECT used.relationship_id, COUNT(DISTINCT used.portfolio_id)
+            FROM (SELECT r.id AS relationship_id, h.portfolio_id
+                  FROM relationships r JOIN holdings h ON h.company_id = r.company_id
+                  UNION ALL
+                  SELECT r.id, h.portfolio_id
+                  FROM relationships r JOIN holdings h ON h.company_id = r.counterparty_id) used
+            GROUP BY used.relationship_id
             """)
     List<Object[]> countPortfoliosUsingEach();
 }

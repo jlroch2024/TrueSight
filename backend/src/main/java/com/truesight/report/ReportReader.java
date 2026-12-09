@@ -13,7 +13,7 @@ import java.util.List;
  *
  * <ol>
  *   <li>{@link #companyFor} looks the ticker up at the SEC, and finds or creates the company it names.</li>
- *   <li>{@link #read} downloads the company's latest 10-K or 20-F, unless it is stored already, and has
+ *   <li>{@link #read} downloads the company's latest 10-K, 20-F or 40-F, unless it is stored already, and has
  *       {@link RelationshipFinder} find the suppliers and customers it names.</li>
  * </ol>
  *
@@ -54,7 +54,7 @@ public class ReportReader {
      * Reads the company's latest annual report and saves the relationships it names. A report already stored is
      * never downloaded again, and one already read is never sent to the AI again.
      *
-     * @return false if the company has no 10-K or 20-F
+     * @return false if the company has no 10-K, 20-F or 40-F
      * @throws SecClient.SecAccessException if the SEC cannot be reached
      * @throws com.truesight.relationship.GeminiClient.GeminiException if the AI fails, or the day's limit on reading
      *         reports is reached (a {@link com.truesight.relationship.ReadingLimit.ReachedException})
@@ -64,10 +64,11 @@ public class ReportReader {
         if (report == null) {
             // A report not stored yet has to be sent to the AI once it is: past the day's limit, do not download it.
             relationshipFinder.requireRoomToRead();
-            SecClient.SecFiling filing = sec.latestAnnualFiling(company.getCik());
-            if (filing == null) {
+            SecClient.SecFiling latest = sec.latestAnnualFiling(company.getCik());
+            if (latest == null) {
                 return false;
             }
+            SecClient.SecFiling filing = latest.isFortyF() ? sec.withReportDocument(latest) : latest;
             String text = ReportTextExtractor.extract(sec.download(filing.url()));
             report = reports.save(new Report(company.getId(), filing.form(), filing.accessionNumber(),
                     filing.filingDate(), filing.url(), text));

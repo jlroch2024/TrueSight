@@ -109,14 +109,24 @@ public class SecClient {
         return loadedAt != null && loadedAt.isAfter(now.minus(TICKER_LIST_LIFE));
     }
 
-    /** Returns the first 10-K or 20-F in the recent filings list, as specified by this story. */
+    /** The annual report forms read: a 10-K (US), a 20-F (foreign) or a 40-F (Canadian). */
+    public static final List<String> ANNUAL_FORMS = List.of("10-K", "20-F", "40-F");
+
+    /**
+     * A 40-F exhibit 99.1 by its file name, as filers name it: {@code dex991.htm}, {@code ex99-1.htm},
+     * {@code ex99_1.htm}, {@code ex99d1.htm}, {@code xexx991aif.htm}. Not exhibit 99.10 and on.
+     */
+    private static final Pattern EXHIBIT_99_1 = Pattern.compile("exx?99[-_.d]?1(?![0-9])[^/]*\\.html?$",
+            Pattern.CASE_INSENSITIVE);
+
+    /** Returns the first 10-K, 20-F or 40-F in the recent filings list. */
     public SecFiling latestAnnualFiling(String cik) {
         List<SecFiling> found = annualFilings(cik, 1);
         return found.isEmpty() ? null : found.get(0);
     }
 
     /**
-     * Returns up to {@code count} of the company's 10-K and 20-F filings from the recent filings list, newest first
+     * Returns up to {@code count} of the company's 10-K, 20-F and 40-F filings from the recent filings list, newest first
      * (the order the SEC lists them in). One request, paced like every other.
      */
     public List<SecFiling> annualFilings(String cik, int count) {
@@ -126,7 +136,7 @@ public class SecClient {
         List<SecFiling> filings = new ArrayList<>();
         for (int i = 0; i < forms.size() && filings.size() < count; i++) {
             String form = forms.get(i).asText();
-            if (!form.equals("10-K") && !form.equals("20-F")) continue;
+            if (!ANNUAL_FORMS.contains(form)) continue;
             String accession = recent.path("accessionNumber").path(i).asText();
             String date = recent.path("filingDate").path(i).asText();
             String document = recent.path("primaryDocument").path(i).asText();
@@ -227,6 +237,25 @@ public class SecClient {
                 request(folder + labels, "The SEC tagged figures could not be downloaded.")));
     }
 
+    /**
+     * Where the filing's annual report itself is. A 40-F's own document is mostly a cover: its annual information
+     * form, where the business is described, is exhibit 99.1, found in the filing's folder listing (one request). A
+     * 40-F with no such exhibit, and every other form, is read from its own document.
+     *
+     * @throws SecAccessException if the SEC cannot be reached or answers with something unreadable
+     */
+    public SecFiling withReportDocument(SecFiling filing) {
+        if (!filing.isFortyF()) return filing;
+        String folder = filing.url().substring(0, filing.url().lastIndexOf('/') + 1);
+        for (JsonNode item : getJson(folder + "index.json").path("directory").path("item")) {
+            String name = item.path("name").asText();
+            if (EXHIBIT_99_1.matcher(name).find()) {
+                return new SecFiling(filing.form(), filing.accessionNumber(), filing.filingDate(), folder + name);
+            }
+        }
+        return filing;
+    }
+
     public String download(String url) {
         return request(url, "The SEC report could not be downloaded.");
     }
@@ -297,7 +326,13 @@ public class SecClient {
             return fileType.equals(form);
         }
     }
-    public record SecFiling(String form, String accessionNumber, LocalDate filingDate, String url) { }
+    public record SecFiling(String form, String accessionNumber, LocalDate filingDate, String url) {
+
+        /** A 40-F, whose annual report is one of its exhibits: see {@link SecClient#withReportDocument}. */
+        public boolean isFortyF() {
+            return "40-F".equals(form);
+        }
+    }
     /** An 8-K: the items it reports (such as "1.05"), when the SEC accepted it, and the filing's address. */
     public record SecCurrentReport(String accessionNumber, List<String> items, Instant acceptedAt, String url) { }
 

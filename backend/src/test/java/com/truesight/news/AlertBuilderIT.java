@@ -481,7 +481,8 @@ class AlertBuilderIT {
 
     /** An analysed holding of this company, with this weight (or none). */
     private Holding hold(Portfolio portfolio, Company company, String weight) {
-        Holding holding = new Holding(portfolio.getId(), "T" + suffix.substring(0, 4),
+        // A portfolio holds each ticker once: each company's holding has a ticker of its own.
+        Holding holding = new Holding(portfolio.getId(), "T" + company.getId(),
                 weight == null ? null : new BigDecimal(weight));
         holding.setCompanyId(company.getId());
         holding.setStatus(HoldingStatus.DONE);

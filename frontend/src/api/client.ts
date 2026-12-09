@@ -79,7 +79,7 @@ async function send(path: string, options: RequestInit = {}): Promise<Response> 
   try {
     response = await fetch(`/api${path}`, { ...options, headers });
   } catch {
-    throw new ApiError('Cannot reach the server. Is the backend running?', 0);
+    throw new ApiError('TrueSight could not be reached. Check your connection and try again.', 0);
   }
 
   if (!response.ok) {

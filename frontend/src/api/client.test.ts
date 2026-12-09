@@ -61,7 +61,7 @@ describe('api', () => {
   it('explains when the backend cannot be reached at all', async () => {
     vi.stubGlobal('fetch', vi.fn().mockRejectedValue(new TypeError('Failed to fetch')));
 
-    await expect(api('/health')).rejects.toThrow('Cannot reach the server. Is the backend running?');
+    await expect(api('/health')).rejects.toThrow('TrueSight could not be reached. Check your connection and try again.');
   });
 
   it('downloads a file under the given name with the sign-in token', async () => {

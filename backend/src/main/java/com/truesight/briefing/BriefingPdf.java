@@ -286,7 +286,7 @@ class BriefingPdf {
         document.newPage();
         heading(document, "About These Sources");
         for (String line : List.of(
-                "Suppliers and customers come from each company's latest annual report (a 10-K or 20-F) on the SEC website.",
+                "Suppliers and customers come from each company's latest annual report (a 10-K, 20-F or 40-F) on the SEC website.",
                 "News comes from Google News.",
                 "Judgements about the news and the relationships between companies are made by Gemini, and reviewed by "
                         + "TrueSight's analysts where marked.",

@@ -110,9 +110,13 @@ public class HistoryReader {
         // Download every report not saved yet before saving any, so the reports saved are always all there are:
         // that is what lets a company's earlier reports be counted from what is saved (see HistoryReads.expected).
         Map<SecClient.SecFiling, String> downloaded = new LinkedHashMap<>();
+        // Where each report itself is: a 40-F's annual information form is one of its exhibits.
+        Map<SecClient.SecFiling, String> documents = new LinkedHashMap<>();
         for (SecClient.SecFiling filing : earlier) {
             if (reports.findByAccessionNumber(filing.accessionNumber()).isEmpty()) {
-                downloaded.put(filing, ReportTextExtractor.extract(sec.download(filing.url())));
+                SecClient.SecFiling document = filing.isFortyF() ? sec.withReportDocument(filing) : filing;
+                documents.put(filing, document.url());
+                downloaded.put(filing, ReportTextExtractor.extract(sec.download(document.url())));
             }
         }
         List<Report> toRead = new ArrayList<>();
@@ -121,7 +125,7 @@ public class HistoryReader {
                 lock.lock("report:" + filing.accessionNumber());
                 return reports.findByAccessionNumber(filing.accessionNumber())
                         .orElseGet(() -> reports.save(new Report(companyId, filing.form(), filing.accessionNumber(),
-                                filing.filingDate(), filing.url(), downloaded.get(filing))));
+                                filing.filingDate(), documents.get(filing), downloaded.get(filing))));
             }));
         }
         for (Report report : toRead) {

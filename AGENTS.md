@@ -289,7 +289,7 @@ file in the demo. Then they open the pull request.
 |---|---|
 | Portfolio | A named group of holdings, belonging to one user |
 | Holding | A company in a portfolio: its ticker and optional weight |
-| Annual Report | A 10-K (US company) or 20-F (foreign company), from the SEC |
+| Annual Report | A 10-K (US company), 20-F (foreign company) or 40-F (Canadian company, read from its annual information form), from the SEC |
 | Relationship | A supplier or customer connection stated in an annual report |
 | Evidence | The report's own sentence that supports a relationship. Shown to users |
 | Quote | What the AI gives as its source. Checked against the report, then replaced by the evidence. Never shown |

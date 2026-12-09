@@ -92,7 +92,7 @@ describe('Log In', () => {
     await logIn('pm@example.com', 'right-password');
 
     const message = await screen.findByRole('alert');
-    expect(message).toHaveTextContent('Cannot reach the server.');
+    expect(message).toHaveTextContent('TrueSight could not be reached.');
     expect(message).toHaveClass('field-error');
   });
 

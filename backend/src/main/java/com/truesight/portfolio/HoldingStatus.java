@@ -10,6 +10,6 @@ public enum HoldingStatus {
     DONE,
     /** Something went wrong. The holding's status reason says what. */
     FAILED,
-    /** The company has no 10-K or 20-F. A fact about the company, not an error. */
+    /** The company has no 10-K, 20-F or 40-F. A fact about the company, not an error. */
     NO_REPORT_FOUND
 }
