@@ -1,5 +1,9 @@
 # The Live Site
 
+> **Retired on 10 December 2026.** The live site was shut down after the course, and the Deploy workflow that updated
+> it was removed. Its database was exported first and lives on as a local copy. This page is kept as the record of how
+> it ran, and as the steps to rebuild it.
+
 TrueSight runs on Google Cloud, in Singapore (`asia-southeast1`), in the project `truesight-509715`. This page says
 what runs where, how a merge reaches the live site, and every step used to set it up, so anyone can rebuild it.
 
