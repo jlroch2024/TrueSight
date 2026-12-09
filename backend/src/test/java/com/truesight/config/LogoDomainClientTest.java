@@ -108,10 +108,11 @@ class LogoDomainClientTest {
     }
 
     @Test
-    void findsNothingWhenLogoDevFails() {
+    void saysSoWhenLogoDevFailsRatherThanAnsweringThatThereIsNoBrand() {
         server.expect(requestTo(SEARCH + "Fabrinet")).andRespond(withStatus(HttpStatus.UNAUTHORIZED));
 
-        assertThat(client.domainOf("Fabrinet")).isEmpty();
+        org.assertj.core.api.Assertions.assertThatThrownBy(() -> client.domainOf("Fabrinet"))
+                .isInstanceOf(LogoDomainClient.Unreachable.class);
     }
 
     @Test

@@ -47,7 +47,8 @@ class AnalysisServiceTest {
         SecClient sec = mock(SecClient.class);
         RelationshipFinder relationshipFinder = mock(RelationshipFinder.class);
         AnalysisService service = new AnalysisService(portfolios, holdings, currentUser, companyRepository, reports,
-                new ReportReading(aiCalls, relationships), new ReportReader(sec, companies, reports, relationshipFinder),
+                new ReportReading(aiCalls, relationships), new ReportReader(sec, companies, reports, relationshipFinder,
+                        mock(com.truesight.relationship.ReplacedReport.class)),
                 mock(SupplierReader.class), mock(WorkRecovery.class), mock(WorkerHeartbeat.class), mock(com.truesight.common.DatabaseLock.class));
 
         Holding holding = new Holding(7L, "ASML", BigDecimal.TEN);
@@ -94,7 +95,8 @@ class AnalysisServiceTest {
         RelationshipFinder relationshipFinder = mock(RelationshipFinder.class);
         ReportReading reading = mock(ReportReading.class);
         AnalysisService service = new AnalysisService(portfolios, holdings, currentUser, companyRepository, reports,
-                reading, new ReportReader(sec, companies, reports, relationshipFinder), mock(SupplierReader.class),
+                reading, new ReportReader(sec, companies, reports, relationshipFinder,
+                        mock(com.truesight.relationship.ReplacedReport.class)), mock(SupplierReader.class),
                 mock(WorkRecovery.class), mock(WorkerHeartbeat.class), mock(com.truesight.common.DatabaseLock.class));
 
         when(currentUser.id()).thenReturn(41L);
@@ -218,7 +220,7 @@ class AnalysisServiceTest {
         AnalysisService service = new AnalysisService(portfolios, holdings, currentUser,
                 mock(CompanyRepository.class), reports, reading,
                 new ReportReader(mock(SecClient.class), mock(CompanyDirectory.class), reports,
-                        mock(RelationshipFinder.class)),
+                        mock(RelationshipFinder.class), mock(com.truesight.relationship.ReplacedReport.class)),
                 mock(SupplierReader.class), mock(WorkRecovery.class), mock(WorkerHeartbeat.class), mock(com.truesight.common.DatabaseLock.class));
         when(currentUser.id()).thenReturn(41L);
         when(portfolios.findByIdAndUserId(7L, 41L)).thenReturn(Optional.of(new Portfolio(41L, "Test")));
@@ -251,8 +253,45 @@ class AnalysisServiceTest {
         assertThat(read.getStatus()).isEqualTo(HoldingStatus.DONE);
     }
 
+    @Test
+    void aDoneHoldingWhoseReportIsOverAYearOldIsAnalysedAgain() {
+        PortfolioRepository portfolios = mock(PortfolioRepository.class);
+        HoldingRepository holdings = mock(HoldingRepository.class);
+        CurrentUser currentUser = mock(CurrentUser.class);
+        ReportRepository reports = mock(ReportRepository.class);
+        ReportReading reading = mock(ReportReading.class);
+        AnalysisService service = new AnalysisService(portfolios, holdings, currentUser,
+                mock(CompanyRepository.class), reports, reading,
+                new ReportReader(mock(SecClient.class), mock(CompanyDirectory.class), reports,
+                        mock(RelationshipFinder.class), mock(com.truesight.relationship.ReplacedReport.class)),
+                mock(SupplierReader.class), mock(WorkRecovery.class), mock(WorkerHeartbeat.class), mock(com.truesight.common.DatabaseLock.class));
+        when(currentUser.id()).thenReturn(41L);
+        when(portfolios.findByIdAndUserId(7L, 41L)).thenReturn(Optional.of(new Portfolio(41L, "Test")));
+        Holding old = new Holding(7L, "CRUS", BigDecimal.TEN);
+        old.setCompanyId(201L);
+        old.setStatus(HoldingStatus.DONE);
+        ReflectionTestUtils.setField(old, "id", 1L);
+        Holding recent = new Holding(7L, "NVDA", BigDecimal.TEN);
+        recent.setCompanyId(202L);
+        recent.setStatus(HoldingStatus.DONE);
+        ReflectionTestUtils.setField(recent, "id", 2L);
+        when(holdings.findByPortfolioIdOrderByTickerAsc(7L)).thenReturn(List.of(old, recent));
+        Report oldReport = report(201L, 601L);
+        ReflectionTestUtils.setField(oldReport, "filingDate", LocalDate.now().minusMonths(14));
+        Report recentReport = report(202L, 602L);
+        oldReport.setFiguresReadAt(java.time.Instant.now());
+        recentReport.setFiguresReadAt(java.time.Instant.now());
+        when(reports.findFirstByCompanyIdOrderByFilingDateDesc(201L)).thenReturn(Optional.of(oldReport));
+        when(reports.findFirstByCompanyIdOrderByFilingDateDesc(202L)).thenReturn(Optional.of(recentReport));
+        when(reading.readFromItsFullText(oldReport)).thenReturn(true);
+        when(reading.readFromItsFullText(recentReport)).thenReturn(true);
+
+        assertThat(service.start(7L)).containsExactly(1L);
+    }
+
     private static Report report(Long companyId, Long id) {
-        Report report = new Report(companyId, "10-K", "test-" + id, LocalDate.parse("2026-02-25"),
+        // Filed recently, so the yearly check for a newer report never applies whatever day the test runs.
+        Report report = new Report(companyId, "10-K", "test-" + id, LocalDate.now().minusMonths(2),
                 "https://www.sec.gov/example", "Report text.");
         ReflectionTestUtils.setField(report, "id", id);
         return report;

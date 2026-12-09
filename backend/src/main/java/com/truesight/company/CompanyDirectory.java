@@ -7,6 +7,7 @@ import org.springframework.transaction.TransactionDefinition;
 import org.springframework.transaction.annotation.Transactional;
 import org.springframework.transaction.support.TransactionTemplate;
 
+import java.text.Normalizer;
 import java.util.ArrayList;
 import java.util.Arrays;
 import java.util.Collection;
@@ -114,7 +115,10 @@ public class CompanyDirectory {
     private Company find(String cik, String ticker, List<String> allNames) {
         Company company = cik == null ? null : companies.findByCik(cik).orElse(null);
         for (int i = 0; company == null && i < allNames.size(); i++) {
-            company = names.findByNameKey(nameKey(allNames.get(i)))
+            String key = nameKey(allNames.get(i));
+            // A name of punctuation alone has no key and matches nothing: otherwise every such name would be one company.
+            if (key.isEmpty()) continue;
+            company = names.findByNameKey(key)
                     .flatMap(known -> companies.findById(known.getCompanyId()))
                     .orElse(null);
         }
@@ -127,13 +131,17 @@ public class CompanyDirectory {
     /**
      * A name tidied for comparison: capitals and punctuation are ignored, the SEC's registration mark after a slash
      * is dropped, and an ending such as "Inc.", "Corp", "Company", "Ltd.", "Limited" or "N.V." is dropped from the
-     * end, one word at a time (so "Co., Ltd." loses both). Two names with the same key are the same company.
+     * end, one word at a time (so "Co., Ltd." loses both). Accents are dropped ("Société" is "societe"), and the letters
+     * of every alphabet are kept, so a name written in Chinese or Japanese has a key of its own. Two names with the same
+     * key are the same company; a name of punctuation alone has an empty key, which matches nothing.
      */
     public static String nameKey(String name) {
-        String cleaned = SEC_REGISTRATION_MARK.matcher(name).replaceFirst("")
+        String plain = Normalizer.normalize(SEC_REGISTRATION_MARK.matcher(name).replaceFirst(""), Normalizer.Form.NFKD)
+                .replaceAll("\\p{M}", "");
+        String cleaned = plain
                 .toLowerCase(Locale.ROOT)
                 .replace(".", "")
-                .replaceAll("[^a-z0-9\\s]", " ")
+                .replaceAll("[^\\p{L}\\p{N}\\s]", " ")
                 .trim()
                 .replaceAll("\\s+", " ");
         if (cleaned.isEmpty()) {
@@ -187,7 +195,7 @@ public class CompanyDirectory {
     private void remember(Long companyId, List<String> allNames) {
         for (String name : allNames) {
             String key = nameKey(name);
-            if (!names.existsByNameKey(key)) {
+            if (!key.isEmpty() && !names.existsByNameKey(key)) {
                 names.save(new CompanyName(companyId, name.trim(), key));
             }
         }

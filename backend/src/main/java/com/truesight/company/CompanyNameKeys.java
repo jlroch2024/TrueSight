@@ -65,7 +65,8 @@ public class CompanyNameKeys implements ApplicationRunner {
         int changed = 0;
         for (CompanyName name : names.findAll()) {
             String key = CompanyDirectory.nameKey(name.getName());
-            if (key.equals(name.getNameKey())) {
+            // A name with no key matches nothing (see CompanyDirectory#find), so its row is left as it is.
+            if (key.isEmpty() || key.equals(name.getNameKey())) {
                 continue;
             }
             CompanyName holder = names.findByNameKey(key).orElse(null);

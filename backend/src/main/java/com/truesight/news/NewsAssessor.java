@@ -13,6 +13,7 @@ import org.springframework.stereotype.Component;
 import org.springframework.transaction.PlatformTransactionManager;
 import org.springframework.transaction.support.TransactionTemplate;
 
+import java.time.Instant;
 import java.util.ArrayList;
 import java.util.Comparator;
 import java.util.List;
@@ -131,7 +132,7 @@ public class NewsAssessor implements NewsCheckStep {
         if (names.isEmpty()) return;
 
         // In order of id, so that two batches taking their articles' locks never wait on each other in a circle.
-        List<NewsArticle> waiting = articles.findUnassessedByCompanyIdIn(names.keySet()).stream()
+        List<NewsArticle> waiting = articles.findUnassessedByCompanyIdIn(names.keySet(), NewsAge.judgedSince(Instant.now())).stream()
                 .sorted(Comparator.comparing(NewsArticle::getId))
                 .toList();
         List<CompletableFuture<Void>> tasks = new ArrayList<>();

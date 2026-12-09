@@ -72,7 +72,8 @@ public class CommonNameSaver {
 
     /** The company this one duplicates, if any: by the common name, then by ticker with names that agree. */
     private Company twinOf(Company company, String common, String ticker) {
-        Company byName = names.findByNameKey(CompanyDirectory.nameKey(common))
+        String key = CompanyDirectory.nameKey(common);
+        Company byName = key.isEmpty() ? null : names.findByNameKey(key)
                 .filter(known -> !known.getCompanyId().equals(company.getId()))
                 .flatMap(known -> companies.findById(known.getCompanyId()))
                 .orElse(null);
@@ -124,11 +125,30 @@ public class CommonNameSaver {
                 .setParameter("kept", keptId).setParameter("duplicate", duplicateId).executeUpdate();
         entityManager.createQuery("update CompanyName n set n.companyId = :kept where n.companyId = :duplicate")
                 .setParameter("kept", keptId).setParameter("duplicate", duplicateId).executeUpdate();
+        // Everything else that names the duplicate moves too, rather than going with it when it is deleted: the
+        // timeline's older relationships, the dependency figures, the name search's record and the news.
+        move("PastRelationship", "companyId", keptId, duplicateId);
+        move("PastRelationship", "counterpartyId", keptId, duplicateId);
+        move("Concentration", "companyId", keptId, duplicateId);
+        move("Concentration", "counterpartyId", keptId, duplicateId);
+        entityManager.createQuery("delete from PastRelationship p where p.companyId = :kept and p.counterpartyId = :kept")
+                .setParameter("kept", keptId).executeUpdate();
+        entityManager.createQuery("delete from Concentration c where c.companyId = :kept and c.counterpartyId = :kept")
+                .setParameter("kept", keptId).executeUpdate();
+        // One name search per company: the kept company's own record stays if it has one.
+        entityManager.createQuery("update NameSearch s set s.companyId = :kept where s.companyId = :duplicate "
+                        + "and not exists (select k.companyId from NameSearch k where k.companyId = :kept)")
+                .setParameter("kept", keptId).setParameter("duplicate", duplicateId).executeUpdate();
+        // An article both companies have (the same address) stays once, the kept company's; the rest move, with their
+        // judgements and alerts.
+        entityManager.createQuery("update NewsArticle a set a.companyId = :kept where a.companyId = :duplicate "
+                        + "and not exists (select k.id from NewsArticle k where k.companyId = :kept and k.url = a.url)")
+                .setParameter("kept", keptId).setParameter("duplicate", duplicateId).executeUpdate();
         entityManager.flush();
         entityManager.clear();
 
         dropSelfAndRepeatedRelationships(keptId);
-        companies.deleteById(duplicateId); // its news goes with it, and is collected again at the next Check News
+        companies.deleteById(duplicateId); // only what the kept company already had goes with it
         entityManager.flush();
 
         Company keeper = companies.findById(keptId).orElseThrow();
@@ -141,6 +161,12 @@ public class CommonNameSaver {
         directory.remember(keeper, List.of(common));
         keeper.setNewsCheckedAt(null);
         companies.save(keeper);
+    }
+
+    /** Points {@code entity.field} at the kept company wherever it names the duplicate. */
+    private void move(String entity, String field, Long keptId, Long duplicateId) {
+        entityManager.createQuery("update %s e set e.%s = :kept where e.%s = :duplicate".formatted(entity, field, field))
+                .setParameter("kept", keptId).setParameter("duplicate", duplicateId).executeUpdate();
     }
 
     /** After a join, drops a relationship from a company to itself, and any relationship that is now there twice. */

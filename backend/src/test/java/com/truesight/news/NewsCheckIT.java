@@ -300,7 +300,7 @@ class NewsCheckIT {
         checkNews(portfolio, email);
         awaitFinished(portfolio.getId(), NewsStatus.IDLE);
 
-        List<NewsArticle> waiting = articles.findUnassessedByCompanyIdIn(List.of(tsmc.getId()));
+        List<NewsArticle> waiting = articles.findUnassessedByCompanyIdIn(List.of(tsmc.getId()), java.time.Instant.EPOCH);
         assertThat(waiting).extracting(NewsArticle::getId)
                 .doesNotContainAnyElementsOf(first.stream().map(NewsArticle::getId).toList());
         assertThat(articles.findByCompanyIdOrderByPublishedAtDesc(tsmc.getId()).stream().map(NewsArticle::getUrl))
